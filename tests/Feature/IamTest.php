@@ -105,4 +105,36 @@ class IamTest extends TestCase
         $this->assertTrue((new MenuAccess($this->admin))->allows('dashboard'));
         $this->actingAs($this->member)->patch('/profile', ['email' => $this->admin->email])->assertSessionHasErrors('email');
     }
+
+    public function test_create_account_with_multiple_groups_and_no_profile_fields(): void
+    {
+        $this->actingAs($this->admin);
+        $ids = [];
+        foreach (['Reader', 'Operator'] as $name) {
+            $this->post('/iam/groups', ['name' => $name, 'active' => 1])->assertSessionHasNoErrors();
+            $ids[] = DB::table('iam_groups')->where('name', $name)->value('id');
+        }
+        $this->post('/users', ['name' => 'New', 'email' => 'new@example.test', 'password' => 'testing123', 'password_confirmation' => 'testing123', 'active' => 0, 'groups' => $ids])->assertRedirect('/users');
+        $account = User::where('email', 'new@example.test')->sole();
+        $this->assertFalse((bool) $account->is_active);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('testing123', $account->password));
+        $this->assertEqualsCanonicalizing($ids, DB::table('iam_members')->where('user_id', $account->id)->pluck('group_id')->all());
+    }
+
+    public function test_invalid_accounts_are_not_saved(): void
+    {
+        $fields = ['name' => 'New', 'email' => 'new@example.test', 'password' => 'testing123', 'password_confirmation' => 'testing123', 'active' => 1];
+        $this->actingAs($this->member)->post('/users', $fields)->assertForbidden();
+        $this->actingAs($this->admin);
+        foreach ([
+            'email' => 'ADMIN@example.test', 'password_confirmation' => 'mismatch', 'born_date' => '2999-01-01',
+            'postal_code' => '123', 'village' => 123, 'groups' => [999999],
+        ] as $key => $value) {
+            $this->post('/users', [$key => $value] + $fields)->assertSessionHasErrors();
+        }
+        $this->post('/users', $fields + ['groups' => [1]])->assertSessionHasErrors('confirm_admin');
+        $this->assertDatabaseCount('users', 2);
+        $this->post('/users', $fields)->assertRedirect('/users');
+        $this->assertFalse((new MenuAccess(User::where('email', $fields['email'])->sole()))->admin);
+    }
 }
