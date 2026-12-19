@@ -1,0 +1,725 @@
+@extends('layouts.app')
+@section('title', 'Dashboard')
+
+@section('content')
+    @php
+        // Helper untuk tampilan
+        $cardStyle = 'bg-white dark:bg-gray-800 p-6 shadow-sm border border-gray-200 dark:border-gray-700 rounded-2xl';
+        $inputStyle =
+            'w-full rounded-md border-gray-300 bg-white text-sm text-gray-700 focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300';
+        $labelStyle = 'block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1';
+        $userLabel =
+            $uid === 'all'
+                ? 'Semua User'
+                : optional($users->firstWhere('id', (int) $uid))->name . ' (ID: ' . (int) $uid . ')';
+
+        // Helper untuk format angka ringkas (untuk heatmap tahunan)
+        if (!function_exists('format_compact')) {
+            function format_compact($n)
+            {
+                if ($n < 1000) {
+                    return number_format($n);
+                }
+                if ($n < 1000000) {
+                    return round($n / 1000, 1) . 'rb';
+                }
+                return round($n / 1000000, 1) . 'jt';
+            }
+        }
+    @endphp
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {{-- ========================= FILTER BAR ========================= --}}
+        <div class="{{ $cardStyle }}">
+            <form method="GET" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                <div><label for="mode" class="{{ $labelStyle }}">Mode Waktu</label><select name="mode" id="mode"
+                        class="{{ $inputStyle }}" onchange="this.form.submit()">
+                        <option value="month" {{ $mode === 'month' ? 'selected' : '' }}>Bulanan</option>
+                        <option value="year" {{ $mode === 'year' ? 'selected' : '' }}>Tahunan</option>
+                    </select></div>
+                <div><label for="uid" class="{{ $labelStyle }}">User</label><select name="uid" id="uid"
+                        class="{{ $inputStyle }}">
+                        <option value="all" {{ $uid === 'all' ? 'selected' : '' }}>Semua User</option>
+                        @foreach ($users as $u)
+                            <option value="{{ $u->id }}" {{ (string) $uid === (string) $u->id ? 'selected' : '' }}>
+                                {{ $u->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div><label for="y" class="{{ $labelStyle }}">Tahun</label><select name="y" id="y"
+                        class="{{ $inputStyle }}">
+                        @for ($y = now()->year - 5; $y <= now()->year + 1; $y++)
+                            <option value="{{ $y }}" {{ (int) $ySel === $y ? 'selected' : '' }}>
+                                {{ $y }}</option>
+                        @endfor
+                    </select>
+                </div>
+                @if ($mode === 'month')
+                    <div><label for="m" class="{{ $labelStyle }}">Bulan</label><select name="m"
+                            id="m" class="{{ $inputStyle }}">
+                            @for ($i = 1; $i <= 12; $i++)
+                                <option value="{{ $i }}" {{ (int) $mSel === $i ? 'selected' : '' }}>
+                                    {{ \Carbon\Carbon::create(null, $i, 1)->isoFormat('MMMM') }}</option>
+                            @endfor
+                        </select></div>
+                @endif
+                <div class="flex items-end"><button type="submit"
+                        class="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 shadow-sm transition-colors">Terapkan</button>
+                </div>
+            </form>
+            <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 text-sm text-gray-500 dark:text-gray-400">
+                <span class="font-semibold text-gray-900 dark:text-gray-100">Menampilkan:</span><span
+                    class="font-medium">{{ $userLabel }}</span><span
+                    class="mx-2 text-gray-300 dark:text-gray-600">|</span><span
+                    class="font-medium">{{ $displayPeriod }}</span>
+            </div>
+        </div>
+
+        {{-- ========================= MAIN DASHBOARD GRID ========================= --}}
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {{-- Kolom Kiri --}}
+            <div class="lg:col-span-2 space-y-6">
+                {{-- KPI UTAMA --}}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div class="{{ $cardStyle }}">
+                        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Pemasukan ({{ $displayPeriod }})
+                        </h3>
+                        <p class="mt-2 text-3xl font-bold text-emerald-500">Rp
+                            {{ number_format($totalIncome ?? 0, 0, ',', '.') }}</p>
+                    </div>
+                    <div class="{{ $cardStyle }}">
+                        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Pengeluaran ({{ $displayPeriod }})
+                        </h3>
+                        <p class="mt-2 text-3xl font-bold text-red-500">Rp
+                            {{ number_format($totalExpense ?? 0, 0, ',', '.') }}</p>
+                    </div>
+                    <div class="{{ $cardStyle }}">
+                        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Saldo Terkini</h3>
+                        <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">Rp
+                            {{ number_format($totalBalance ?? 0, 0, ',', '.') }}</p>
+                    </div>
+                    <div class="{{ $cardStyle }}">
+                        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Net Worth (Aset Bersih)</h3>
+                        <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">Rp
+                            {{ number_format($netWorth ?? 0, 0, ',', '.') }}</p>
+                    </div>
+                </div>
+
+                {{-- LINE CHART --}}
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Anggaran vs Realisasi Bulanan —
+                        {{ $ySel }}</h3>
+                    <div><canvas id="lineBudget"></canvas></div>
+                </div>
+
+                {{-- KONDISI UNTUK HEATMAPS --}}
+                @if ($mode === 'year')
+                    <div class="{{ $cardStyle }}">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Heatmap Pengeluaran Tahunan
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full text-center text-xs">
+                                <thead>
+                                    <tr class="text-gray-600 dark:text-gray-400">
+                                        <th class="p-2 font-semibold">Tahun</th>
+                                        @for ($m = 1; $m <= 12; $m++)
+                                            <th class="p-2 font-normal">
+                                                {{ \Carbon\Carbon::create(null, $m, 1)->isoFormat('MMM') }}</th>
+                                        @endfor
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (range($ySel - 4, $ySel) as $year)
+                                        <tr>
+                                            <td class="p-1 font-semibold text-gray-700 dark:text-gray-300">
+                                                {{ $year }}</td>
+                                            @for ($month = 1; $month <= 12; $month++)
+                                                @php
+                                                    $value = $yearlyHeatmapData[$year][$month] ?? 0;
+                                                    $intensity =
+                                                        $maxYearlyExpense > 0
+                                                            ? ($value / $maxYearlyExpense) * 0.9 + 0.1
+                                                            : 0;
+                                                    $bgColor = 'transparent';
+                                                    $textColor = 'text-transparent'; // Sembunyikan teks jika 0
+                                                    if ($value > 0) {
+                                                        $bgColor = 'rgba(239, 68, 68, ' . $intensity . ')';
+                                                        $textColor =
+                                                            $intensity > 0.6
+                                                                ? 'text-white'
+                                                                : 'text-gray-800 dark:text-gray-200';
+                                                    }
+                                                @endphp
+                                                <td class="p-1"
+                                                    title="{{ $year }}-{{ $month }}: Rp {{ number_format($value) }}">
+                                                    <div class="rounded-md h-8 flex items-center justify-center font-semibold {{ $textColor }}"
+                                                        style="background-color: {{ $bgColor }};">
+                                                        {{ $value > 0 ? format_compact($value) : '' }}
+                                                    </div>
+                                                </td>
+                                            @endfor
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @else
+                    {{-- mode === 'month' --}}
+                    <div class="{{ $cardStyle }}">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Heatmap Pengeluaran Harian —
+                            {{ \Carbon\Carbon::create($heatmapMeta['year'], $heatmapMeta['month'], 1)->isoFormat('MMMM Y') }}
+                        </h3>
+                        <div id="heatmapGrid"></div>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Kolom Kanan --}}
+            <div class="lg:col-span-1 space-y-6">
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Burn Rate (Harian)</h3>
+                    <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white">Rp
+                        {{ number_format($burnRateDaily ?? 0, 0, ',', '.') }}</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Days Cash on Hand: <span
+                            class="font-semibold">{{ number_format($daysCashOnHand ?? 0) }} hari</span></p>
+                </div>
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Burn Rate (Bulanan)</h3>
+                    <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white">Rp
+                        {{ number_format($burnRateMonthly ?? 0, 0, ',', '.') }}</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Months Cash on Hand: <span
+                            class="font-semibold">{{ number_format($monthsCashOnHand ?? 0) }} bulan</span></p>
+                </div>
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Piutang Outstanding</h3>
+                    <p class="mt-2 text-2xl font-bold text-emerald-500">Rp
+                        {{ number_format($assetsReceivable ?? 0, 0, ',', '.') }}</p>
+                </div>
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Hutang Outstanding</h3>
+                    <p class="mt-2 text-2xl font-bold text-red-500">Rp {{ number_format($totalDebt ?? 0, 0, ',', '.') }}
+                    </p>
+                </div>
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">
+                        Komposisi Saldo Akun
+                    </h3>
+                
+                    @if (collect($pieValues)->sum() > 0)
+                
+                        {{-- Chart --}}
+                        <div class="w-full max-w-[260px] mx-auto mb-4">
+                            <canvas id="pieAccount" class="aspect-square"></canvas>
+                        </div>
+                
+                        {{-- Legend --}}
+                        <ul id="pieAccountLegend" class="space-y-2">
+                        </ul>
+                
+                    @else
+                        <div class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+                            Tidak ada data saldo.
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        {{-- PIE PENGELUARAN & PEMASUKAN --}}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="{{ $cardStyle }}">
+                <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">
+                    Komposisi Pengeluaran
+                </h3>
+            
+                @if (!empty($pieExpenseRows))
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
+            
+                        {{-- Chart --}}
+                        <div class="w-full max-w-[260px] mx-auto">
+                            <canvas id="pieExpense" class="aspect-square"></canvas>
+                        </div>
+            
+                        {{-- Legend --}}
+                        <ul id="pieExpenseLegend" class="space-y-2">
+                        </ul>
+            
+                    </div>
+                @else
+                    <div class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+                        Tidak ada data pengeluaran.
+                    </div>
+                @endif
+            </div>
+            <div class="{{ $cardStyle }}">
+                <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">
+                    Komposisi Pemasukan
+                </h3>
+            
+                @if (!empty($pieIncomeRows))
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
+            
+                        {{-- Chart --}}
+                        <div class="w-full max-w-[260px] mx-auto">
+                            <canvas id="pieIncome" class="aspect-square"></canvas>
+                        </div>
+            
+                        {{-- Legend --}}
+                        <ul id="pieIncomeLegend" class="space-y-2">
+                        </ul>
+            
+                    </div>
+                @else
+                    <div class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+                        Tidak ada data pemasukan.
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        {{-- BARISAN TERAKHIR - PERBANDINGAN ANGGARAN (Hanya mode bulan) --}}
+        @if ($mode === 'month' && !empty($budgetComparisonData))
+            <div class="{{ $cardStyle }}">
+                <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Perbandingan Anggaran vs Realisasi
+                    per Jenis</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {{-- Kolom Kiri untuk Grafik --}}
+                    <div>
+                        <div id="budgetComparisonChartContainer" class="relative">
+                            <canvas id="budgetComparisonChart"></canvas>
+                        </div>
+                    </div>
+                    {{-- Kolom Kanan untuk Tabel Legenda --}}
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                                <tr>
+                                    <th class="py-3 px-4">Jenis</th>
+                                    <th class="py-3 px-4">Realisasi / Anggaran</th>
+                                    <th class="py-3 px-4">Penggunaan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($budgetComparisonData as $item)
+                                    <tr class="border-b dark:border-gray-700">
+                                        <td class="py-3 px-4 font-medium text-gray-900 dark:text-white">
+                                            {{ $item['name'] }}
+                                        </td>
+                    
+                                        <td class="py-3 px-4 text-gray-600 dark:text-gray-300">
+                                            Rp {{ number_format($item['expense'], 0, ',', '.') }}
+                                            /
+                                            <span class="text-xs text-gray-500">
+                                                Rp {{ number_format($item['budget'], 0, ',', '.') }}
+                                            </span>
+                                        </td>
+                    
+                                        <td class="py-3 px-4">
+                                            <div class="flex items-center gap-3">
+                                                @php
+                                                    $width = min($item['percentage'], 100);
+                                                    $color =
+                                                        $item['percentage'] > 100
+                                                            ? 'bg-red-500'
+                                                            : ($item['percentage'] > 80
+                                                                ? 'bg-yellow-400'
+                                                                : 'bg-emerald-500');
+                                                @endphp
+                    
+                                                <div class="flex-1 bg-gray-200 rounded-full h-2.5 dark:bg-gray-700">
+                                                    <div class="{{ $color }} h-2.5 rounded-full"
+                                                         style="width: {{ $width }}%">
+                                                    </div>
+                                                </div>
+                    
+                                                <span class="w-[48px] text-right font-semibold text-gray-800 dark:text-gray-200">
+                                                    {{ $item['percentage'] }}%
+                                                </span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+    </div>
+@endsection
+
+@push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const rupiah = v => new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                maximumFractionDigits: 0
+            }).format(v ?? 0);
+            const compact = v => new Intl.NumberFormat('id-ID', {
+                notation: 'compact',
+                maximumFractionDigits: 1
+            }).format(v ?? 0);
+            const isDark = document.documentElement.classList.contains('dark');
+            (function() {
+                const labels = @json($pieLabels ?? []);
+                const values = @json($pieValues ?? []);
+                if (!labels.length) return;
+                const colors = ['#6366F1', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#a5b4fc',
+                    '#f9a8d4', '#34d399', '#fb923c', '#f87171', '#60a5fa'
+                ];
+                const ctx = document.getElementById('pieAccount')?.getContext('2d');
+                const total = values.reduce((a, b) => a + b, 0);
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: labels.map((_, i) => colors[i % colors.length]),
+                            borderWidth: 3,
+                            borderColor: isDark ? '#1f2937' : '#fff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '70%',
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (c) =>
+                                        `${c.label}: ${rupiah(c.parsed)} (${((c.parsed/total)*100).toFixed(1)}%)`
+                                }
+                            }
+                        }
+                    }
+                });
+                const ul = document.getElementById('pieAccountLegend');
+                if (!ul) return;
+                ul.innerHTML = '';
+                labels.forEach((name, i) => {
+                    const pct = total ? ((values[i] / total) * 100).toFixed(1) : 0;
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center justify-between text-sm';
+                    li.innerHTML =
+                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" title="${name}">${name}</span></div><div class="text-right ml-2"><span class="font-semibold text-gray-900 dark:text-white">${pct}%</span><span class="ml-2 text-xs text-gray-500 dark:text-gray-400">(${rupiah(values[i])})</span></div>`;
+                    ul.appendChild(li);
+                });
+            })();
+            (function() {
+                const labels = @json($monthLineLabels ?? []);
+                const bud = @json($monthLineBudget ?? []);
+                const income = @json($monthLineIncome ?? []);
+                const expense = @json($monthLineExpense ?? []);
+                const ctx = document.getElementById('lineBudget')?.getContext('2d');
+                if (!ctx) return;
+                const chartColors = {
+                    budget: 'rgb(107,114,128)',
+                    income: 'rgb(16,185,129)',
+                    expense: 'rgb(220,38,38)',
+                    text: isDark ? 'rgb(229,231,235)' : 'rgb(55,65,81)',
+                    gridLines: isDark ? 'rgba(107,114,128,.2)' : 'rgba(209,213,219,.5)',
+                };
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Anggaran',
+                            data: bud,
+                            borderDash: [6, 6],
+                            borderWidth: 2,
+                            pointRadius: 2,
+                            fill: false,
+                            tension: .25,
+                            borderColor: chartColors.budget,
+                            backgroundColor: chartColors.budget
+                        }, {
+                            label: 'Pemasukan',
+                            data: income,
+                            borderWidth: 2.5,
+                            pointRadius: 2,
+                            fill: false,
+                            tension: .25,
+                            borderColor: chartColors.income,
+                            backgroundColor: chartColors.income
+                        }, {
+                            label: 'Pengeluaran',
+                            data: expense,
+                            borderWidth: 2.5,
+                            pointRadius: 2,
+                            fill: false,
+                            tension: .25,
+                            borderColor: chartColors.expense,
+                            backgroundColor: chartColors.expense
+                        }, ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        aspectRatio: 2,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                align: 'end',
+                                labels: {
+                                    color: chartColors.text,
+                                    usePointStyle: true,
+                                    boxWidth: 8,
+                                    font: {
+                                        size: 10
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (c) => `${c.dataset.label}: ${rupiah(c.parsed.y)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                ticks: {
+                                    color: chartColors.text
+                                },
+                                grid: {
+                                    color: chartColors.gridLines
+                                }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    color: chartColors.text,
+                                    callback: (v) => compact(v),
+                                    count: 6
+                                },
+                                grid: {
+                                    color: chartColors.gridLines
+                                }
+                            }
+                        }
+                    }
+                });
+            })();
+            (function() {
+                const rows = @json($pieExpenseRows ?? []);
+                if (!rows.length) return;
+                const labels = rows.map(r => r.name);
+                const values = rows.map(r => parseFloat(r.total));
+                const ctx = document.getElementById('pieExpense')?.getContext('2d');
+                if (!ctx) return;
+                const colors = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#10b981',
+                    '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'
+                ];
+                const total = values.reduce((a, b) => a + b, 0);
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: labels.map((_, i) => colors[i % colors.length]),
+                            borderWidth: 3,
+                            borderColor: isDark ? '#1f2937' : '#fff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '70%',
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (c) =>
+                                        `${c.label}: ${rupiah(c.parsed)} (${((c.parsed/total)*100).toFixed(1)}%)`
+                                }
+                            }
+                        }
+                    }
+                });
+                const ul = document.getElementById('pieExpenseLegend');
+                if (!ul) return;
+                ul.innerHTML = '';
+                rows.forEach((row, i) => {
+                    const pct = total ? ((parseFloat(row.total) / total) * 100).toFixed(1) : 0;
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center justify-between text-sm';
+                    li.innerHTML =
+                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" title="${row.name}">${row.name}</span></div><div class="text-right ml-2 shrink-0"><span class="text-xs text-gray-500 dark:text-gray-400">${rupiah(parseFloat(row.total))}</span><span class="ml-2 font-semibold text-gray-900 dark:text-white w-[50px] inline-block text-right">${pct}%</span></div>`;
+                    ul.appendChild(li);
+                });
+            })();
+            (function() {
+                const rows = @json($pieIncomeRows ?? []);
+                if (!rows.length) return;
+                const labels = rows.map(r => r.name);
+                const values = rows.map(r => parseFloat(r.total));
+                const ctx = document.getElementById('pieIncome')?.getContext('2d');
+                if (!ctx) return;
+                const colors = ['#10b981', '#34d399', '#22d3ee', '#60a5fa', '#6366f1', '#a78bfa', '#f472b6',
+                    '#fb7185', '#f59e0b'
+                ];
+                const total = values.reduce((a, b) => a + b, 0);
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: labels.map((_, i) => colors[i % colors.length]),
+                            borderWidth: 3,
+                            borderColor: isDark ? '#1f2937' : '#fff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '70%',
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (c) =>
+                                        `${c.label}: ${rupiah(c.parsed)} (${((c.parsed/total)*100).toFixed(1)}%)`
+                                }
+                            }
+                        }
+                    }
+                });
+                const ul = document.getElementById('pieIncomeLegend');
+                if (!ul) return;
+                ul.innerHTML = '';
+                rows.forEach((row, i) => {
+                    const pct = total ? ((parseFloat(row.total) / total) * 100).toFixed(1) : 0;
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center justify-between text-sm';
+                    li.innerHTML =
+                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" title="${row.name}">${row.name}</span></div><div class="text-right ml-2 shrink-0"><span class="text-xs text-gray-500 dark:text-gray-400">${rupiah(parseFloat(row.total))}</span><span class="ml-2 font-semibold text-gray-900 dark:text-white w-[50px] inline-block text-right">${pct}%</span></div>`;
+                    ul.appendChild(li);
+                });
+            })();
+            @if ($mode === 'month')
+                (function() {
+                    const gridContainer = document.getElementById('heatmapGrid');
+                    if (!gridContainer) return;
+                    const data = @json($heatmap ?? []);
+                    const meta = @json($heatmapMeta ?? []);
+                    const maxVal = Math.max(1, ...data.map(d => d.value));
+                    const base = [239, 68, 68];
+                    const baseEmptyBg = isDark ? 'rgba(55,65,81,.4)' : 'rgba(243,244,246,1)';
+                    const borderColor = isDark ? 'rgba(75,85,99,.3)' : 'rgba(229,231,235,.8)';
+                    gridContainer.innerHTML =
+                        `<style>.hm-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.hm-header{text-align:center;font-size:.75rem;font-weight:600;color:${isDark?'#9ca3af':'#6b7280'};padding-bottom:6px;text-transform:uppercase}.hm-cell{aspect-ratio:1/1;border-radius:6px;padding:6px;line-height:1;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}.hm-cell-empty{background-color:transparent;border:none}.hm-day-number{font-weight:600;font-size:.75rem}.hm-value{font-weight:700;font-size:.8rem;text-align:right}</style><div class="hm-grid">${['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(d=>`<div class="hm-header">${d}</div>`).join('')}</div><div class="hm-grid mt-2"></div>`;
+                    const grid = gridContainer.querySelector('.hm-grid.mt-2');
+                    for (let i = 0; i < meta.firstWeekday; i++) grid.insertAdjacentHTML('beforeend',
+                        '<div class="hm-cell hm-cell-empty"></div>');
+                    data.forEach(item => {
+                        const v = item.value || 0;
+                        const a = v > 0 ? 0.15 + (v / maxVal) * 0.85 : 0;
+                        const cell = document.createElement('div');
+                        cell.className = 'hm-cell';
+                        cell.title = `Tgl ${item.day}: ${rupiah(v)}`;
+                        cell.style.backgroundColor = v > 0 ?
+                            `rgba(${base[0]},${base[1]},${base[2]},${a})` : baseEmptyBg;
+                        cell.style.color = v > 0 ? '#fff' : (isDark ? '#d1d5db' : '#374151');
+                        cell.innerHTML =
+                            `<span class="hm-day-number">${item.day}</span>${v>0?`<span class="hm-value">${compact(v)}</span>`:''}`;
+                        grid.appendChild(cell);
+                    });
+                })();
+            @endif
+
+            // ------- Chart: Perbandingan Anggaran (Horizontal Bar) -------
+            (function() {
+                const data = @json($budgetComparisonData ?? []);
+                if (!data.length) return;
+                const reversedData = [...data].reverse();
+                const labels = reversedData.map(d => d.name);
+                const budgetData = reversedData.map(d => d.budget);
+                const expenseData = reversedData.map(d => d.expense);
+                const container = document.getElementById('budgetComparisonChartContainer');
+                const barHeight = 40;
+                container.style.height = `${labels.length * barHeight}px`;
+                const ctx = document.getElementById('budgetComparisonChart')?.getContext('2d');
+                if (!ctx) return;
+                const chartColors = {
+                    budget: isDark ? 'rgba(107, 114, 128, 0.6)' : 'rgba(156, 163, 175, 0.6)',
+                    expense: isDark ? 'rgba(239, 68, 68, 0.7)' : 'rgba(239, 68, 68, 0.8)',
+                    text: isDark ? 'rgb(229,231,235)' : 'rgb(55,65,81)',
+                    gridLines: isDark ? 'rgba(107,114,128,.2)' : 'rgba(209,213,219,.5)',
+                };
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                                label: 'Anggaran',
+                                data: budgetData,
+                                backgroundColor: chartColors.budget,
+                                borderWidth: 1,
+                                borderColor: isDark ? '#4b5563' : '#e5e7eb',
+                            },
+                            {
+                                label: 'Realisasi',
+                                data: expenseData,
+                                backgroundColor: chartColors.expense,
+                            }
+                        ]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                align: 'end',
+                                labels: {
+                                    color: chartColors.text,
+                                    usePointStyle: true,
+                                    boxWidth: 8
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (c) => `${c.dataset.label}: ${rupiah(c.raw)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                ticks: {
+                                    color: chartColors.text,
+                                    callback: (v) => compact(v)
+                                },
+                                grid: {
+                                    color: chartColors.gridLines
+                                }
+                            },
+                            y: {
+                                ticks: {
+                                    color: chartColors.text
+                                },
+                                grid: {
+                                    display: false
+                                }
+                            }
+                        }
+                    }
+                });
+            })();
+        });
+    </script>
+@endpush
