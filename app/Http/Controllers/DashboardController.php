@@ -98,7 +98,7 @@ class DashboardController extends Controller
         
         // Hitung sisa outstanding = pokok - sudah dibayar
         $assetsReceivable = (float) $assetsReceivableQ
-            ->selectRaw('SUM(GREATEST(loan_amount - COALESCE(payment_amount, 0), 0)) as total_outstanding')
+            ->selectRaw('SUM(CASE WHEN loan_amount > COALESCE(payment_amount, 0) THEN loan_amount - COALESCE(payment_amount, 0) ELSE 0 END) as total_outstanding')
             ->value('total_outstanding');
         
         $assetsReceivable = $assetsReceivable ?? 0;
@@ -144,13 +144,17 @@ class DashboardController extends Controller
         $monthLineBudget  = [];
         $monthLineIncome  = [];
         $monthLineExpense = [];
-        $incYear = (clone $incQ)->selectRaw('MONTH(transaction_date) m, SUM(amount) total')->whereYear('transaction_date', $ySel)->groupBy('m')->pluck('total', 'm');
-        $expYear = (clone $expQ)->selectRaw('MONTH(transaction_date) m, SUM(amount) total')->whereYear('transaction_date', $ySel)->groupBy('m')->pluck('total', 'm');
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
+        $monthSql = $sqlite ? "CAST(strftime('%m', transaction_date) AS INTEGER)" : 'MONTH(transaction_date)';
+        $yearSql = $sqlite ? "CAST(strftime('%Y', transaction_date) AS INTEGER)" : 'YEAR(transaction_date)';
+        $periodSql = $sqlite ? "CAST(strftime('%m', period) AS INTEGER)" : 'MONTH(period)';
+        $incYear = (clone $incQ)->selectRaw("$monthSql m, SUM(amount) total")->whereYear('transaction_date', $ySel)->groupBy('m')->pluck('total', 'm');
+        $expYear = (clone $expQ)->selectRaw("$monthSql m, SUM(amount) total")->whereYear('transaction_date', $ySel)->groupBy('m')->pluck('total', 'm');
         $budgetTable = (new Budget)->getTable();
         if (Schema::hasColumn($budgetTable, 'year') && Schema::hasColumn($budgetTable, 'month')) {
             $budYear = (clone $budQ)->selectRaw('month m, SUM(amount) total')->where('year', $ySel)->groupBy('m')->pluck('total', 'm');
         } else {
-            $budYear = (clone $budQ)->selectRaw('MONTH(period) m, SUM(amount) total')->whereYear('period', $ySel)->groupBy('m')->pluck('total', 'm');
+            $budYear = (clone $budQ)->selectRaw("$periodSql m, SUM(amount) total")->whereYear('period', $ySel)->groupBy('m')->pluck('total', 'm');
         }
         for ($m = 1; $m <= 12; $m++) {
             $monthLineLabels[]  = Carbon::create($ySel, $m, 1)->isoFormat('MMM');
@@ -196,7 +200,7 @@ class DashboardController extends Controller
             // Data untuk heatmap tahunan (bulanan)
             $startYear = $ySel - 4; // Ambil data 5 tahun terakhir
             $yearlyExpenseAgg = (clone $expQ)
-                ->selectRaw('YEAR(transaction_date) as year, MONTH(transaction_date) as month, SUM(amount) as total')
+                ->selectRaw("$yearSql as year, $monthSql as month, SUM(amount) as total")
                 ->whereYear('transaction_date', '>=', $startYear)
                 ->whereYear('transaction_date', '<=', $ySel)
                 ->groupBy('year', 'month')

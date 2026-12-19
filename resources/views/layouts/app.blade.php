@@ -4,14 +4,14 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ config('app.name', 'My Wealthy') }}</title>
+    <title>@yield('title', 'Keuangan') · MyWealthy</title>
 
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('layouts.assets')
 </head>
 
-<body class="font-sans antialiased">
+<body class="mwApp font-sans antialiased">
     <div class="min-h-screen bg-gray-100 dark:bg-gray-900">
-        @include('layouts.navigation')
+        @include('layouts.sidebar')
 
         {{-- Header: dukung $header (komponen) atau @section('header') (extends) --}}
         @if (isset($header))

@@ -26,7 +26,7 @@
         </div>
     @endif
 
-    <form id="loginForm" method="POST" action="{{ route('login') }}" class="space-y-5">
+    <form id="loginForm" method="POST" action="{{ route('login', [], false) }}" class="space-y-5">
         @csrf
 
         {{-- Email --}}
@@ -36,7 +36,7 @@
                 {{-- ikon kiri --}}
                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center ps-3">
                     {{-- mail icon --}}
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" viewBox="0 0 20 20"
+                    <svg width="20" height="20" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" viewBox="0 0 20 20"
                         fill="currentColor">
                         <path
                             d="M2.94 6.34A2 2 0 0 1 4.86 5h10.28a2 2 0 0 1 1.92 1.34l-7.06 4.12a1 1 0 0 1-1 0L2.94 6.34Z" />
@@ -58,7 +58,7 @@
                 {{-- ikon kiri --}}
                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center ps-3">
                     {{-- lock icon --}}
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" viewBox="0 0 24 24"
+                    <svg width="20" height="20" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" viewBox="0 0 24 24"
                         fill="currentColor">
                         <path fill-rule="evenodd"
                             d="M7 9V7a5 5 0 1 1 10 0v2h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1Zm2-2a3 3 0 0 1 6 0v2H9V7Z"

@@ -28,18 +28,21 @@
         }
     @endphp
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {{-- ========================= FILTER BAR ========================= --}}
-        <div class="{{ $cardStyle }}">
+<div id="overview">
+    <div class="mwHeading">
+        <div><h1>Ringkasan keuangan</h1>
+        <p>{{ $uid === 'all' ? 'Semua anggota' : $userLabel }} · {{ $mode === 'year' ? $ySel : Carbon\Carbon::create($ySel,$mSel,1)->locale('id')->translatedFormat('F Y') }}</p></div>
+        <details class="mwFilter">
+            <summary><i class="bi bi-calendar3"></i> Filter periode <i class="bi bi-chevron-down"></i></summary>
             <form method="GET" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 <div><label for="mode" class="{{ $labelStyle }}">Mode Waktu</label><select name="mode" id="mode"
                         class="{{ $inputStyle }}" onchange="this.form.submit()">
                         <option value="month" {{ $mode === 'month' ? 'selected' : '' }}>Bulanan</option>
                         <option value="year" {{ $mode === 'year' ? 'selected' : '' }}>Tahunan</option>
                     </select></div>
-                <div><label for="uid" class="{{ $labelStyle }}">User</label><select name="uid" id="uid"
+                <div><label for="uid" class="{{ $labelStyle }}">Anggota</label><select name="uid" id="uid"
                         class="{{ $inputStyle }}">
-                        <option value="all" {{ $uid === 'all' ? 'selected' : '' }}>Semua User</option>
+                        <option value="all" {{ $uid === 'all' ? 'selected' : '' }}>Semua anggota</option>
                         @foreach ($users as $u)
                             <option value="{{ $u->id }}" {{ (string) $uid === (string) $u->id ? 'selected' : '' }}>
                                 {{ $u->name }}</option>
@@ -59,7 +62,7 @@
                             id="m" class="{{ $inputStyle }}">
                             @for ($i = 1; $i <= 12; $i++)
                                 <option value="{{ $i }}" {{ (int) $mSel === $i ? 'selected' : '' }}>
-                                    {{ \Carbon\Carbon::create(null, $i, 1)->isoFormat('MMMM') }}</option>
+                                    {{ \Carbon\Carbon::create(null, $i, 1)->locale('id')->isoFormat('MMMM') }}</option>
                             @endfor
                         </select></div>
                 @endif
@@ -67,51 +70,75 @@
                         class="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 shadow-sm transition-colors">Terapkan</button>
                 </div>
             </form>
-            <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 text-sm text-gray-500 dark:text-gray-400">
-                <span class="font-semibold text-gray-900 dark:text-gray-100">Menampilkan:</span><span
-                    class="font-medium">{{ $userLabel }}</span><span
-                    class="mx-2 text-gray-300 dark:text-gray-600">|</span><span
-                    class="font-medium">{{ $displayPeriod }}</span>
-            </div>
+
+        </details>
+    </div>
+    <div class="mwMetrics">
+    @foreach([['Saldo terkini','wallet2',$totalBalance],['Pemasukan','arrow-down-left',$totalIncome],['Pengeluaran','arrow-up-right',$totalExpense],['Aset bersih','layers',$netWorth]] as [$label,$icon,$amount])
+        <article><div><i class="bi bi-{{ $icon }}"></i>{{ $label }}</div>
+        <strong>Rp {{ number_format($amount ?? 0,0,',','.') }}</strong></article>
+    @endforeach
+    </div>
+    <div class="row mwCharts">
+        <div class="col-xl-8">
+            <section class="{{ $cardStyle }}">
+                <h3>Arus kas <small>{{ $ySel }}</small></h3>
+                <div style="position:relative;height:290px"><canvas id="lineBudget"></canvas></div>
+            </section>
         </div>
-
-        {{-- ========================= MAIN DASHBOARD GRID ========================= --}}
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {{-- Kolom Kiri --}}
-            <div class="lg:col-span-2 space-y-6">
-                {{-- KPI UTAMA --}}
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <div class="{{ $cardStyle }}">
-                        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Pemasukan ({{ $displayPeriod }})
-                        </h3>
-                        <p class="mt-2 text-3xl font-bold text-emerald-500">Rp
-                            {{ number_format($totalIncome ?? 0, 0, ',', '.') }}</p>
-                    </div>
-                    <div class="{{ $cardStyle }}">
-                        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Pengeluaran ({{ $displayPeriod }})
-                        </h3>
-                        <p class="mt-2 text-3xl font-bold text-red-500">Rp
-                            {{ number_format($totalExpense ?? 0, 0, ',', '.') }}</p>
-                    </div>
-                    <div class="{{ $cardStyle }}">
-                        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Saldo Terkini</h3>
-                        <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">Rp
-                            {{ number_format($totalBalance ?? 0, 0, ',', '.') }}</p>
-                    </div>
-                    <div class="{{ $cardStyle }}">
-                        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Net Worth (Aset Bersih)</h3>
-                        <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">Rp
-                            {{ number_format($netWorth ?? 0, 0, ',', '.') }}</p>
-                    </div>
-                </div>
-
-                {{-- LINE CHART --}}
+        <div class="col-xl-4">
                 <div class="{{ $cardStyle }}">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Anggaran vs Realisasi Bulanan —
-                        {{ $ySel }}</h3>
-                    <div><canvas id="lineBudget"></canvas></div>
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">
+                        Komposisi saldo
+                    </h3>
+
+                    @if (collect($pieValues)->sum() > 0)
+
+                        {{-- Chart --}}
+                        <div class="w-full max-w-[164px] h-[164px] mx-auto mb-4">
+                            <canvas id="pieAccount" class="aspect-square"></canvas>
+                        </div>
+
+                        {{-- Legend --}}
+                        <ul id="pieAccountLegend" class="space-y-2">
+                        </ul>
+
+                    @else
+                        <div class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+                            Tidak ada data saldo.
+                        </div>
+                    @endif
                 </div>
 
+        </div>
+    </div>
+    <div class="mwMetrics mwMore">
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Pengeluaran per hari</h3>
+                    <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white">Rp
+                        {{ number_format($burnRateDaily ?? 0, 0, ',', '.') }}</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Cadangan untuk <span
+                            class="font-semibold">{{ number_format($daysCashOnHand ?? 0) }} hari</span></p>
+                </div>
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Pengeluaran per bulan</h3>
+                    <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white">Rp
+                        {{ number_format($burnRateMonthly ?? 0, 0, ',', '.') }}</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Cadangan untuk <span
+                            class="font-semibold">{{ number_format($monthsCashOnHand ?? 0) }} bulan</span></p>
+                </div>
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Sisa piutang</h3>
+                    <p class="mt-2 text-2xl font-bold text-emerald-500">Rp
+                        {{ number_format($assetsReceivable ?? 0, 0, ',', '.') }}</p>
+                </div>
+                <div class="{{ $cardStyle }}">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Sisa utang</h3>
+                    <p class="mt-2 text-2xl font-bold text-red-500">Rp {{ number_format($totalDebt ?? 0, 0, ',', '.') }}
+                    </p>
+                </div>
+
+    </div>
                 {{-- KONDISI UNTUK HEATMAPS --}}
                 @if ($mode === 'year')
                     <div class="{{ $cardStyle }}">
@@ -173,78 +200,25 @@
                         <div id="heatmapGrid"></div>
                     </div>
                 @endif
-            </div>
-
-            {{-- Kolom Kanan --}}
-            <div class="lg:col-span-1 space-y-6">
-                <div class="{{ $cardStyle }}">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Burn Rate (Harian)</h3>
-                    <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white">Rp
-                        {{ number_format($burnRateDaily ?? 0, 0, ',', '.') }}</p>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Days Cash on Hand: <span
-                            class="font-semibold">{{ number_format($daysCashOnHand ?? 0) }} hari</span></p>
-                </div>
-                <div class="{{ $cardStyle }}">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Burn Rate (Bulanan)</h3>
-                    <p class="mt-2 text-2xl font-bold text-gray-900 dark:text-white">Rp
-                        {{ number_format($burnRateMonthly ?? 0, 0, ',', '.') }}</p>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Months Cash on Hand: <span
-                            class="font-semibold">{{ number_format($monthsCashOnHand ?? 0) }} bulan</span></p>
-                </div>
-                <div class="{{ $cardStyle }}">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Piutang Outstanding</h3>
-                    <p class="mt-2 text-2xl font-bold text-emerald-500">Rp
-                        {{ number_format($assetsReceivable ?? 0, 0, ',', '.') }}</p>
-                </div>
-                <div class="{{ $cardStyle }}">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Hutang Outstanding</h3>
-                    <p class="mt-2 text-2xl font-bold text-red-500">Rp {{ number_format($totalDebt ?? 0, 0, ',', '.') }}
-                    </p>
-                </div>
-                <div class="{{ $cardStyle }}">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">
-                        Komposisi Saldo Akun
-                    </h3>
-                
-                    @if (collect($pieValues)->sum() > 0)
-                
-                        {{-- Chart --}}
-                        <div class="w-full max-w-[260px] mx-auto mb-4">
-                            <canvas id="pieAccount" class="aspect-square"></canvas>
-                        </div>
-                
-                        {{-- Legend --}}
-                        <ul id="pieAccountLegend" class="space-y-2">
-                        </ul>
-                
-                    @else
-                        <div class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
-                            Tidak ada data saldo.
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-
         {{-- PIE PENGELUARAN & PEMASUKAN --}}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div class="{{ $cardStyle }}">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">
                     Komposisi Pengeluaran
                 </h3>
-            
+
                 @if (!empty($pieExpenseRows))
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
-            
+
                         {{-- Chart --}}
                         <div class="w-full max-w-[260px] mx-auto">
                             <canvas id="pieExpense" class="aspect-square"></canvas>
                         </div>
-            
+
                         {{-- Legend --}}
                         <ul id="pieExpenseLegend" class="space-y-2">
                         </ul>
-            
+
                     </div>
                 @else
                     <div class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
@@ -256,19 +230,19 @@
                 <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">
                     Komposisi Pemasukan
                 </h3>
-            
+
                 @if (!empty($pieIncomeRows))
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
-            
+
                         {{-- Chart --}}
                         <div class="w-full max-w-[260px] mx-auto">
                             <canvas id="pieIncome" class="aspect-square"></canvas>
                         </div>
-            
+
                         {{-- Legend --}}
                         <ul id="pieIncomeLegend" class="space-y-2">
                         </ul>
-            
+
                     </div>
                 @else
                     <div class="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
@@ -306,7 +280,7 @@
                                         <td class="py-3 px-4 font-medium text-gray-900 dark:text-white">
                                             {{ $item['name'] }}
                                         </td>
-                    
+
                                         <td class="py-3 px-4 text-gray-600 dark:text-gray-300">
                                             Rp {{ number_format($item['expense'], 0, ',', '.') }}
                                             /
@@ -314,7 +288,7 @@
                                                 Rp {{ number_format($item['budget'], 0, ',', '.') }}
                                             </span>
                                         </td>
-                    
+
                                         <td class="py-3 px-4">
                                             <div class="flex items-center gap-3">
                                                 @php
@@ -326,13 +300,13 @@
                                                                 ? 'bg-yellow-400'
                                                                 : 'bg-emerald-500');
                                                 @endphp
-                    
+
                                                 <div class="flex-1 bg-gray-200 rounded-full h-2.5 dark:bg-gray-700">
                                                     <div class="{{ $color }} h-2.5 rounded-full"
                                                          style="width: {{ $width }}%">
                                                     </div>
                                                 </div>
-                    
+
                                                 <span class="w-[48px] text-right font-semibold text-gray-800 dark:text-gray-200">
                                                     {{ $item['percentage'] }}%
                                                 </span>
@@ -350,7 +324,6 @@
 @endsection
 
 @push('scripts')
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const rupiah = v => new Intl.NumberFormat('id-ID', {
@@ -362,12 +335,12 @@
                 notation: 'compact',
                 maximumFractionDigits: 1
             }).format(v ?? 0);
-            const isDark = document.documentElement.classList.contains('dark');
+            const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
             (function() {
                 const labels = @json($pieLabels ?? []);
                 const values = @json($pieValues ?? []);
                 if (!labels.length) return;
-                const colors = ['#6366F1', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#a5b4fc',
+                const colors = ['#13b398', '#6384ed', '#ffad65', '#9f82ed', '#EF4444', '#EC4899', '#a5b4fc',
                     '#f9a8d4', '#34d399', '#fb923c', '#f87171', '#60a5fa'
                 ];
                 const ctx = document.getElementById('pieAccount')?.getContext('2d');
@@ -408,8 +381,10 @@
                     const li = document.createElement('li');
                     li.className = 'flex items-center justify-between text-sm';
                     li.innerHTML =
-                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" title="${name}">${name}</span></div><div class="text-right ml-2"><span class="font-semibold text-gray-900 dark:text-white">${pct}%</span><span class="ml-2 text-xs text-gray-500 dark:text-gray-400">(${rupiah(values[i])})</span></div>`;
-                    ul.appendChild(li);
+                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" data-label></span></div><div class="text-right ml-2"><span class="font-semibold text-gray-900 dark:text-white">${pct}%</span><span class="ml-2 text-xs text-gray-500 dark:text-gray-400">(${rupiah(values[i])})</span></div>`;
+                    const label = li.querySelector('[data-label]');
+                    label.title = label.textContent = name;
+                    ul.append(li);
                 });
             })();
             (function() {
@@ -421,8 +396,8 @@
                 if (!ctx) return;
                 const chartColors = {
                     budget: 'rgb(107,114,128)',
-                    income: 'rgb(16,185,129)',
-                    expense: 'rgb(220,38,38)',
+                    income: '#10b596',
+                    expense: '#f68955',
                     text: isDark ? 'rgb(229,231,235)' : 'rgb(55,65,81)',
                     gridLines: isDark ? 'rgba(107,114,128,.2)' : 'rgba(209,213,219,.5)',
                 };
@@ -462,7 +437,7 @@
                     },
                     options: {
                         responsive: true,
-                        maintainAspectRatio: true,
+                        maintainAspectRatio: false,
                         aspectRatio: 2,
                         plugins: {
                             legend: {
@@ -554,8 +529,10 @@
                     const li = document.createElement('li');
                     li.className = 'flex items-center justify-between text-sm';
                     li.innerHTML =
-                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" title="${row.name}">${row.name}</span></div><div class="text-right ml-2 shrink-0"><span class="text-xs text-gray-500 dark:text-gray-400">${rupiah(parseFloat(row.total))}</span><span class="ml-2 font-semibold text-gray-900 dark:text-white w-[50px] inline-block text-right">${pct}%</span></div>`;
-                    ul.appendChild(li);
+                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" data-label></span></div><div class="text-right ml-2 shrink-0"><span class="text-xs text-gray-500 dark:text-gray-400">${rupiah(parseFloat(row.total))}</span><span class="ml-2 font-semibold text-gray-900 dark:text-white w-[50px] inline-block text-right">${pct}%</span></div>`;
+                    const label = li.querySelector('[data-label]');
+                    label.title = label.textContent = row.name;
+                    ul.append(li);
                 });
             })();
             (function() {
@@ -605,8 +582,10 @@
                     const li = document.createElement('li');
                     li.className = 'flex items-center justify-between text-sm';
                     li.innerHTML =
-                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" title="${row.name}">${row.name}</span></div><div class="text-right ml-2 shrink-0"><span class="text-xs text-gray-500 dark:text-gray-400">${rupiah(parseFloat(row.total))}</span><span class="ml-2 font-semibold text-gray-900 dark:text-white w-[50px] inline-block text-right">${pct}%</span></div>`;
-                    ul.appendChild(li);
+                        `<div class="flex items-center gap-2 overflow-hidden"><span class="w-3 h-3 rounded-full" style="background:${colors[i%colors.length]}"></span><span class="text-gray-700 dark:text-gray-300 truncate" data-label></span></div><div class="text-right ml-2 shrink-0"><span class="text-xs text-gray-500 dark:text-gray-400">${rupiah(parseFloat(row.total))}</span><span class="ml-2 font-semibold text-gray-900 dark:text-white w-[50px] inline-block text-right">${pct}%</span></div>`;
+                    const label = li.querySelector('[data-label]');
+                    label.title = label.textContent = row.name;
+                    ul.append(li);
                 });
             })();
             @if ($mode === 'month')
