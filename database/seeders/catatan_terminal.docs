@@ -1,0 +1,2 @@
+php artisan make:seeder ProvinceSeeder
+php artisan db:seed --class=ProvinceSeeder
