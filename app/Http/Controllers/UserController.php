@@ -66,8 +66,8 @@ class UserController extends Controller
 
         // Cek Model District & Village Anda, jika pakai 'name', gunakan ->name
         // Jika pakai 'district_name', ganti code di bawah ini
-        $districtName = District::find($request->district)?->name ?? $request->district;
-        $villageName  = Village::find($request->village)?->name   ?? $request->village;
+        $districtName = District::find($request->district)?->district_name ?? $request->district;
+        $villageName  = Village::find($request->village)?->village_name   ?? $request->village;
 
         // SIMPAN KE DATABASE
         User::create([
@@ -90,15 +90,6 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('success', 'User berhasil ditambahkan');
     }
 
-    public function index()
-    {
-        $users = User::latest()->paginate(10);
-        return view('users.index', compact('users'));
-    }
-
-    /**
-     * MENAMPILKAN HALAMAN EDIT
-     */
     public function edit($id)
     {
         $user = User::findOrFail($id);
@@ -135,6 +126,7 @@ class UserController extends Controller
         // 1. Validasi
         $request->validate([
             'name'      => 'required|string|max:255',
+            'password' => 'nullable|string|min:8',
             // Email harus unique TAPI kecualikan user ini sendiri (ignore)
             'email'     => ['required', 'email', Rule::unique('users')->ignore($user->id)],
             'born_date' => 'required|date',
@@ -165,8 +157,8 @@ class UserController extends Controller
         // Menggunakan ?-> agar aman jika data tidak ditemukan
         $dataToUpdate['province'] = Province::find($request->province)?->province_name ?? $request->province;
         $dataToUpdate['regency']  = Regency::find($request->regency)?->regency_name   ?? $request->regency;
-        $dataToUpdate['district'] = District::find($request->district)?->name ?? $request->district;
-        $dataToUpdate['village']  = Village::find($request->village)?->name   ?? $request->village;
+        $dataToUpdate['district'] = District::find($request->district)?->district_name ?? $request->district;
+        $dataToUpdate['village']  = Village::find($request->village)?->village_name   ?? $request->village;
 
         // 4. Eksekusi Update
         $user->update($dataToUpdate);
@@ -174,18 +166,4 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('success', 'Data user berhasil diperbarui.');
     }
 
-    /**
-     * MENGHAPUS DATA (DESTROY)
-     */
-    public function destroy($id)
-    {
-        $user = User::findOrFail($id);
-
-        // Opsional: Cek apakah user ini memiliki data terkait di tabel lain sebelum hapus
-        // if ($user->openingBalances()->exists()) { return back()->withErrors('User tidak bisa dihapus karena punya data saldo.'); }
-
-        $user->delete();
-
-        return redirect()->route('users.index')->with('success', 'User berhasil dihapus.');
-    }
 }

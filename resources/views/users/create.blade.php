@@ -7,11 +7,14 @@
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-gray-800 text-white overflow-hidden shadow-sm sm:rounded-lg p-6">
+            <div class="bg-white text-gray-900 dark:bg-gray-800 dark:text-white overflow-hidden shadow-sm sm:rounded-lg p-6">
                 <h2 class="text-2xl font-bold mb-4">Tambah User Baru</h2>
 
                 <form action="{{ route('users.store') }}" method="POST">
                     @csrf
+                    @if($errors->any())
+                        <div role="alert" class="mb-4 text-red-600">{{ $errors->first() }}</div>
+                    @endif
 
                     <h3 class="text-lg font-medium mb-4">Informasi Umum</h3>
 
@@ -30,7 +33,7 @@
                                 class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white sm:text-sm py-2.5">
                                 <option value="Pria" {{ old('gender') == 'Pria' ? 'selected' : '' }}>Pria
                                 </option>
-                                <option value="Wanita" {{ old('gender') == 'Pria' ? 'selected' : '' }}>Wanita
+                                <option value="Wanita" {{ old('gender') == 'Wanita' ? 'selected' : '' }}>Wanita
                                 </option>
                             </select>
                         </div>
@@ -38,14 +41,14 @@
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Tanggal
                                 Lahir</label>
 
-                            <input type="date" id="born_date" name="born_date" value="{{ old('borndate') }}"
+                            <input type="date" id="born_date" name="born_date" value="{{ old('born_date') }}"
                                 class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
                                 required>
                         </div>
                         <div>
                             <label
                                 class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Email</label>
-                            <input type="text" id="email" name="email" value="{{ old('email') }}"
+                            <input type="email" id="email" name="email" value="{{ old('email') }}"
                                 class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
                                 placeholder="Contoh:  email@gmail.com" required>
                         </div>
@@ -54,9 +57,9 @@
                     <div class="mb-4">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Password
                             Default</label>
-                        <input type="text" id="password" name="password" value="{{ old('password') }}"
+                        <input type="password" id="password" name="password" autocomplete="new-password" minlength="8"
                             class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
-                            placeholder="Contoh: Password123" required>
+                            placeholder="Minimal 8 karakter" required>
                     </div>
 
                     <h3 class="text-lg font-medium mb-4">Alamat Lengkap</h3>

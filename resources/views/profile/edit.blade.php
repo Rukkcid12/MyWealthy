@@ -93,7 +93,11 @@
                     </div>
 
                     <div id="panel-danger" class="hidden">
-                        @include('profile.partials.delete-user-form')
+                        @unless(request()->attributes->get('menuAccess')->admin)
+                            @include('profile.partials.delete-user-form')
+                        @else
+                            <p>Akun administrator tidak dapat dihapus dari profil.</p>
+                        @endunless
                     </div>
                 </div>
             </div>

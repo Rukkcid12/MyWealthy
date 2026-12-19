@@ -8,8 +8,10 @@ $groups = [
  ['journal-text','Utang & Piutang',[
  'Utang'=>'hp.payables.index','Piutang'=>'hp.receivables.index','Pembayaran'=>'payment.index','Penerimaan'=>'cash-receipts.index']],
  ['bar-chart-line','Laporan',['Pemasukan'=>'reports.incomes','Pengeluaran'=>'reports.expenses','Mutasi akun'=>'reports.account-mutation']],
- ['database','Data Master',['Saldo awal'=>'saldo.awal.index','Penyesuaian saldo'=>'saldo.penyesuaian.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index','Kreditur'=>'creditur.index','Debitur'=>'debitur.index','Kontak hadiah'=>'gift-people.index','Pengguna'=>'users.index']]]
+ ['database','Data Master',['Saldo awal'=>'saldo.awal.index','Penyesuaian saldo'=>'saldo.penyesuaian.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index','Kreditur'=>'creditur.index','Debitur'=>'debitur.index','Kontak hadiah'=>'gift-people.index']]]
 ];
+$access = request()->attributes->get('menuAccess') ?? new App\Services\MenuAccess(auth()->user());
+$groups = $access->navigation($groups);
 @endphp
 <div id="mwShade" hidden></div>
 <aside id="mwSide" aria-label="Navigasi utama">
@@ -19,9 +21,9 @@ $groups = [
 <p>{{ $group }}</p>
 @foreach($items as [$icon,$label,$dest])
 @if(is_array($dest))
-<details @if(request()->routeIs(...array_values($dest))) open @endif>
+<details @if(request()->routeIs(...array_keys($dest))) open @endif>
 <summary aria-label="{{ $label }}" title="{{ $label }}"><i class="bi bi-{{ $icon }}"></i>{{ $label }}<i class="bi bi-chevron-down"></i></summary>
-@foreach($dest as $name=>$target)
+@foreach($dest as $target=>$name)
 <a href="{{ route($target) }}" @if(request()->routeIs($target)) aria-current="page" @endif>{{ $name }}</a>
 @endforeach
 </details>

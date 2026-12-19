@@ -105,3 +105,28 @@
     .mwLogin button[type=submit]:hover{background:#8beacf}
     .mwLogin .hills{opacity:.48}
 }
+
+#iam{font:500 14px/1.6 Jakarta,sans-serif;color:var(--ink);max-width:1240px;padding:32px 4%;margin:auto;overflow-wrap:anywhere}
+#iam .iam-title{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+#iam h1{font-size:clamp(23px,3vw,31px);font-weight:800;letter-spacing:-1px;margin:5px 0}
+#iam p,#iam small{color:var(--muted)}
+#iam nav{display:flex;overflow:auto;gap:22px;white-space:nowrap;margin:20px 0;border-bottom:1px solid var(--line)}
+#iam nav a{font-size:13px;color:var(--muted);padding:12px 0}
+#iam nav [aria-current]{color:var(--ink);border-bottom:3px solid #16b399}
+#iam section{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:18px 22px;margin:16px 0}
+#iam :is(header,.entry,fieldset){display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 0}
+#iam header> :first-child,#iam .matrix strong,#iam small{margin-right:auto;min-width:160px}
+#iam .entry+.entry,#iam details+details,#iam fieldset{border-top:1px solid var(--line)}
+#iam summary{cursor:pointer;padding:14px 0;font-weight:700}
+#iam legend{font-size:12px;color:var(--muted);padding-right:12px}
+#iam label{display:inline-flex;align-items:center;gap:8px;margin-right:8px;cursor:pointer}
+#iam input:not([type=checkbox]),#iam select{border:1px solid var(--line);color:var(--ink);background-color:var(--bg);font-size:14px;border-radius:9px;max-width:100%}
+#iam input[type=number]{width:84px}
+#iam input[type=checkbox]{border-radius:4px;color:#007765}
+#iam a,#iam .enabled{font-weight:700;color:#007867}
+#iam button,#iam .primary{background:#007565;color:white;border-radius:9px;padding:9px 15px;font-weight:700}
+#iam button:hover,#iam .primary:hover{background:#005b4e}
+#iam [role=status],#iam [role=alert]{background:#d6f7ee;color:#054739;padding:14px;border-radius:10px}
+#iam [role=alert]{background:#ffeded;color:#922}
+@media(prefers-color-scheme:dark){#iam a:not(.primary),#iam .enabled{color:#61debf}}
+@media(max-width:680px){#iam section{padding:12px}#iam .matrix strong,#iam small,#iam .entry input[name=label]{width:100%}#iam select{width:165px}#iam nav{flex-wrap:wrap;gap:4px 14px}}

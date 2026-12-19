@@ -11,6 +11,9 @@
 
                 <form action="{{ route('users.update', $user->id) }}" method="POST">
                     @csrf
+                    @if($errors->any())
+                        <div role="alert" class="mb-4 text-red-600">{{ $errors->first() }}</div>
+                    @endif
                     @method('PUT') <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nama
