@@ -21,7 +21,7 @@
 
         <div class="flex items-center gap-2">
             <button type="button" data-edit
-                class="px-3 py-1 rounded bg-indigo-600 text-white hover:bg-indigo-700">Update</button>
+                class="px-3 py-1 rounded bg-teal-600 text-white hover:bg-teal-700">Update</button>
             <button type="submit" data-save class="px-3 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700"
                 disabled>Save</button>
             <button type="button" data-cancel
@@ -33,7 +33,7 @@
                 <x-input-label for="first_name" :value="__('Nama Depan')" />
                 <input id="first_name" name="first_name" type="text"
                     class="mt-1 block w-full rounded-md
-                    border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                    border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                     value="{{ old('first_name', $user->first_name) }}" readonly />
             </div>
 
@@ -41,7 +41,7 @@
                 <x-input-label for="last_name" :value="__('Nama Belakang')" />
                 <input id="last_name" name="last_name" type="text"
                     class="mt-1 block w-full rounded-md
-                    border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                    border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                     value="{{ old('last_name', $user->last_name) }}" readonly />
             </div>
 
@@ -49,7 +49,7 @@
                 <x-input-label for="email" :value="__('Email')" />
                 <input id="email" name="email" type="email"
                     class="mt-1 block w-full rounded-md
-                    border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                    border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                     value="{{ old('email', $user->email) }}" readonly />
             </div>
 
@@ -57,7 +57,7 @@
                 <x-input-label for="phone" :value="__('Nomor HP')" />
                 <input id="phone" name="phone" type="text"
                     class="mt-1 block w-full rounded-md
-                    border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                    border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                     value="{{ old('phone', $user->phone) }}" readonly />
             </div>
         </div>
@@ -66,7 +66,7 @@
             <x-input-label for="bio" :value="__('Bio')" />
             <textarea id="bio" name="bio" rows="4"
                 class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 readonly>{{ old('bio', $user->bio) }}</textarea>
         </div>
     </form>

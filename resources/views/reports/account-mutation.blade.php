@@ -1,7 +1,7 @@
 @php
     $inputStyle = 'block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
         dark:border-gray-600 dark:bg-gray-700 dark:text-white
-        focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm';
+        focus:border-teal-500 focus:ring-teal-500 sm:text-sm';
 
     $labelStyle = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
     $buttonPrimary = 'rounded-lg bg-blue-700 px-5 py-2.5 text-center text-sm font-medium text-white

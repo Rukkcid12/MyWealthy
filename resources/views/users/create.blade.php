@@ -2,7 +2,7 @@
 @section('title','Tambah akun')
 @section('content')
 <div id="iam" class="newAccount">
-    <a href="{{ route('users.index') }}"><i class="bi bi-arrow-left"></i> Daftar akun</a>
+    <a href="{{ route('users.index') }}"><i class="mw-icon icon-arrow-left"></i> Daftar akun</a>
     <h1>Tambah akun</h1>
     <p>Buat akses MyWealthy untuk anggota keluarga.</p>
     @if($errors->any())
@@ -12,7 +12,7 @@
         @csrf
         <div>
             <section>
-                <h2><i class="bi bi-person"></i> Informasi akun</h2>
+                <h2><i class="mw-icon icon-person"></i> Informasi akun</h2>
                 <label for="name">Nama lengkap</label>
                 <input id="name" name="name" value="{{ old('name') }}" required maxlength="255" autocomplete="off">
                 @error('name')<small>{{ $message }}</small>@enderror
@@ -25,7 +25,7 @@
                         <label for="{{ $key }}">{{ $label }}</label>
                         <div class="relative">
                             <input type="password" id="{{ $key }}" name="{{ $key }}" required minlength="8" autocomplete="new-password">
-                            <button type="button" class="reveal" aria-label="Tampilkan {{ strtolower($label) }}" aria-pressed="false"><i class="bi bi-eye"></i></button>
+                            <button type="button" class="reveal" aria-label="Tampilkan {{ strtolower($label) }}" aria-pressed="false"><i class="mw-icon icon-eye"></i></button>
                         </div>
                     </div>
                 @endforeach
@@ -67,7 +67,7 @@
         </div>
         <div>
             <section>
-                <h2><i class="bi bi-shield-check"></i> Hak akses</h2>
+                <h2><i class="mw-icon icon-shield-check"></i> Hak akses</h2>
                 <label for="active">Status akun</label>
                 <select id="active" name="active">
                     <option value="1" @selected(old('active','1')=='1')>Aktif</option>
@@ -85,7 +85,7 @@
                     <label class="choice"><input name="confirm_admin" type="checkbox" value="1"> Saya memberikan akses penuh, termasuk pengelolaan pengguna.</label>
                 </div>
                 <p id="groupNote" aria-live="polite">Tanpa grup, pengguna hanya dapat mengakses profilnya.</p>
-                <a class="groupLink" href="{{ route('iam.groups') }}" target="_blank" rel="noopener">Kelola grup <i class="bi bi-box-arrow-up-right"></i></a>
+                <a class="groupLink" href="{{ route('iam.groups') }}" target="_blank" rel="noopener">Kelola grup <i class="mw-icon icon-box-arrow-up-right"></i></a>
             </section>
             <div class="saveRow"><a href="{{ route('users.index') }}">Batal</a><button type="submit">Buat akun</button></div>
         </div>

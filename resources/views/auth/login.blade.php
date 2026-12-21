@@ -25,7 +25,7 @@
             <label for="password">Kata sandi</label>
             <div class="relative">
                 <input id="password" type="password" name="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
-                <button type="button" id="showPassword" aria-label="Tampilkan kata sandi" aria-pressed="false"><i class="bi bi-eye"></i></button>
+                <button type="button" id="showPassword" aria-label="Tampilkan kata sandi" aria-pressed="false"><i class="mw-icon icon-eye"></i></button>
             </div>
             <div class="options">
                 <label><input name="remember" type="checkbox" @checked(old('remember'))> Ingat saya</label>

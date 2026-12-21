@@ -80,7 +80,7 @@
                             <label
                                 class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Kabupaten/Kota</label>
                             <select name="regency" id="regency"
-                                class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
+                                class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-teal-500 focus:ring-teal-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
                                 disabled>
                                 <option value="">-- Pilih Kota --</option>
                             </select>
@@ -90,7 +90,7 @@
                             <label
                                 class="block text-sm font-medium  text-gray-700 dark:text-gray-300 mb-1.5">Kecamatan</label>
                             <select name="district" id="district"
-                                class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
+                                class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-teal-500 focus:ring-teal-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
                                 disabled>
                                 <option value="">-- Pilih Kecamatan --</option>
                             </select>
@@ -100,7 +100,7 @@
                             <label
                                 class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Desa/Kelurahan</label>
                             <select name="village" id="village"
-                                class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
+                                class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-teal-500 focus:ring-teal-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
                                 disabled>
                                 <option value="">-- Pilih Desa --</option>
                             </select>
@@ -127,7 +127,7 @@
                         <a href="{{ route('users.index') }}"
                             class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded">Batal</a>
                         <button type="submit"
-                            class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded">Update
+                            class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded">Update
                             Data</button>
                     </div>
                 </form>

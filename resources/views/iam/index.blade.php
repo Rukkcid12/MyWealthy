@@ -1,11 +1,11 @@
 @extends('layouts.app')
 @php
     $tabs = [
-        'users.index' => ['User Account', 'bi-people'],
-        'iam.groups' => ['Security Group', 'bi-people-fill'],
-        'iam.menus' => ['Menu Maintenance', 'bi-diagram-3'],
-        'iam.access' => ['Menu Security Rule', 'bi-shield-check'],
-        'iam.actions' => ['Button Security ID', 'bi-key'],
+        'users.index' => ['User Account', 'icon-people'],
+        'iam.groups' => ['Security Group', 'icon-people-fill'],
+        'iam.menus' => ['Menu Maintenance', 'icon-diagram-3'],
+        'iam.access' => ['Menu Security Rule', 'icon-shield-check'],
+        'iam.actions' => ['Button Security ID', 'icon-key'],
     ];
     $help = [
         'users.index' => 'Kelola akun, status, grup keamanan, dan izin khusus pengguna.',
@@ -20,34 +20,34 @@
 <div id="iam" class="iam-console">
     <div class="iam-heading">
         <div>
-            <div class="iam-title"><i class="bi bi-shield-lock"></i> User Access Management</div>
+            <div class="iam-title"><i class="mw-icon icon-shield-lock"></i> User Access Management</div>
             <h1>{{ $tabs[$page][0] }}</h1>
             <p>{{ $help[$page] }}</p>
         </div>
-        <span class="iam-heading-icon"><i class="bi bi-shield-lock-fill"></i></span>
+        <span class="iam-heading-icon"><i class="mw-icon icon-shield-lock-fill"></i></span>
     </div>
 
     <div class="iam-overview" aria-label="Ringkasan IAM">
-        <div><small>User Account</small><strong>{{ $userCount }}</strong><i class="bi bi-people"></i></div>
-        <div><small>Security Group</small><strong>{{ $groups->count() }}</strong><i class="bi bi-people-fill"></i></div>
-        <div><small>Menu Maintenance</small><strong>{{ $menus->count() }}</strong><i class="bi bi-diagram-3"></i></div>
-        <div><small>Security ID</small><strong>{{ $actions->sum(fn ($items) => $items->count()) }}</strong><i class="bi bi-key"></i></div>
+        <div><small>User Account</small><strong>{{ $userCount }}</strong><i class="mw-icon icon-people"></i></div>
+        <div><small>Security Group</small><strong>{{ $groups->count() }}</strong><i class="mw-icon icon-people-fill"></i></div>
+        <div><small>Menu Maintenance</small><strong>{{ $menus->count() }}</strong><i class="mw-icon icon-diagram-3"></i></div>
+        <div><small>Security ID</small><strong>{{ $actions->sum(fn ($items) => $items->count()) }}</strong><i class="mw-icon icon-key"></i></div>
     </div>
 
     <nav class="iam-tabs" aria-label="Bagian User Access Management">
         @foreach($tabs as $url => [$title, $icon])
-            <a href="{{ route($url) }}" @if($page === $url) aria-current="page" @endif><i class="bi {{ $icon }}"></i>{{ $title }}</a>
+            <a href="{{ route($url) }}" @if($page === $url) aria-current="page" @endif><i class="mw-icon {{ $icon }}"></i>{{ $title }}</a>
         @endforeach
     </nav>
 
-    @if(session('success')) <div class="iam-message" role="status"><i class="bi bi-check-circle-fill"></i>{{ session('success') }}</div> @endif
-    @if($errors->any()) <div class="iam-message error" role="alert"><i class="bi bi-exclamation-circle-fill"></i>{{ $errors->first() }}</div> @endif
+    @if(session('success')) <div class="iam-message" role="status"><i class="mw-icon icon-check-circle-fill"></i>{{ session('success') }}</div> @endif
+    @if($errors->any()) <div class="iam-message error" role="alert"><i class="mw-icon icon-exclamation-circle-fill"></i>{{ $errors->first() }}</div> @endif
 
     @if($page === 'users.index')
         <section class="iam-card">
             <div class="iam-card-head">
                 <div><small>USER ACCOUNT</small><h2>Manajemen akun pengguna</h2></div>
-                <a class="primary" href="{{ route('users.create') }}"><i class="bi bi-plus-lg"></i> Tambah akun</a>
+                <a class="primary" href="{{ route('users.create') }}"><i class="mw-icon icon-plus-lg"></i> Tambah akun</a>
             </div>
             <div class="iam-card-body">
                 <form method="get" class="iam-filter"><label for="iam-user-search">Cari pengguna</label><input id="iam-user-search" name="q" type="search" value="{{ request('q') }}" placeholder="Nama atau email"><button>Cari</button></form>
@@ -92,14 +92,14 @@
             <div class="iam-card-body">
                 <form method="post" action="{{ route('iam.groups.save') }}" class="iam-add-row">@csrf
                     <label for="iam-group-name">Grup baru</label><input id="iam-group-name" name="name" placeholder="Nama Security Group" maxlength="80" required>
-                    <label><input type="checkbox" name="active" value="1" checked> Aktif</label><button><i class="bi bi-plus-lg"></i> Tambah grup</button>
+                    <label><input type="checkbox" name="active" value="1" checked> Aktif</label><button><i class="mw-icon icon-plus-lg"></i> Tambah grup</button>
                 </form>
                 <div class="iam-table-wrap"><table class="iam-table"><thead><tr><th>Security Group</th><th>Anggota</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>
                 @foreach($groups as $item)
                     <tr><td><strong>{{ $item->name }}</strong>@if($item->administrator)<small>Akses penuh</small>@endif</td>
                         <td>{{ $members->where('group_id', $item->id)->count() }}</td>
                         <td><span class="iam-badge {{ $item->active ? 'allow' : 'deny' }}">{{ $item->active ? 'AKTIF' : 'NONAKTIF' }}</span></td>
-                        <td>@if($item->administrator)<span class="iam-muted"><i class="bi bi-lock"></i> Terlindungi</span>@else<a href="{{ route('iam.access', ['group' => $item->id]) }}">Atur izin <i class="bi bi-arrow-right"></i></a>@endif</td></tr>
+                        <td>@if($item->administrator)<span class="iam-muted"><i class="mw-icon icon-lock"></i> Terlindungi</span>@else<a href="{{ route('iam.access', ['group' => $item->id]) }}">Atur izin <i class="mw-icon icon-arrow-right"></i></a>@endif</td></tr>
                     @unless($item->administrator)
                     <tr class="iam-subrow"><td colspan="4"><details><summary>Ubah grup {{ $item->name }}</summary>
                         <form method="post" action="{{ route('iam.groups.save', $item->id) }}" class="iam-add-row">@csrf
@@ -120,17 +120,17 @@
                     <select id="iam-group-select" name="group" onchange="window.MyWealthyLoading && window.MyWealthyLoading.show(); this.form.submit()">@foreach($groups as $item)<option value="{{ $item->id }}" @selected($group->id === $item->id)>{{ $item->name }}</option>@endforeach</select>
                 </form>
                 <div class="iam-split">
-                    <div class="iam-tree"><div class="iam-pane-title"><i class="bi bi-diagram-3"></i> Menu Tree <span>{{ $menus->count() }}</span></div>
+                    <div class="iam-tree"><div class="iam-pane-title"><i class="mw-icon icon-diagram-3"></i> Menu Tree <span>{{ $menus->count() }}</span></div>
                         @foreach($menus as $menu)
                             <a href="{{ route('iam.access', ['group' => $group->id, 'menu' => $menu->id]) }}" @if($selectedMenu?->id === $menu->id) aria-current="true" @endif>
-                                <i class="bi bi-folder2-open"></i><span>{{ $menu->label }}<small>{{ $menu->route }}</small></span>
+                                <i class="mw-icon icon-folder2-open"></i><span>{{ $menu->label }}<small>{{ $menu->route }}</small></span>
                                 <b>{{ $actions[$menu->id]->filter(fn ($action) => $grants->get($action->id) === 'allow')->count() }}</b>
                             </a>
                         @endforeach
                     </div>
                     <div class="iam-detail">
                         @if($selectedMenu)
-                            <div class="iam-pane-title"><i class="bi bi-shield-check"></i> {{ $selectedMenu->label }}</div>
+                            <div class="iam-pane-title"><i class="mw-icon icon-shield-check"></i> {{ $selectedMenu->label }}</div>
                             <p class="iam-muted">{{ $selectedMenu->route }} · Pilih izin grup untuk setiap aksi. Tolak mengalahkan izin dari grup lain.</p>
                             @if($group->administrator)
                                 <div class="iam-empty">Administrator memiliki akses penuh. Aturan khusus tidak diperlukan.</div>
@@ -157,14 +157,14 @@
         <section class="iam-card">
             <div class="iam-card-head"><div><small>{{ $page === 'iam.menus' ? 'MENU MAINTENANCE' : 'BUTTON SECURITY ID' }}</small><h2>{{ $page === 'iam.menus' ? 'Manajemen menu' : 'Manajemen aksi menu' }}</h2></div></div>
             <div class="iam-card-body iam-split">
-                <div class="iam-tree"><div class="iam-pane-title"><i class="bi bi-diagram-3"></i> Menu Tree <span>{{ $menus->count() }}</span></div>
+                <div class="iam-tree"><div class="iam-pane-title"><i class="mw-icon icon-diagram-3"></i> Menu Tree <span>{{ $menus->count() }}</span></div>
                     @foreach($menus as $menu)
-                        <a href="{{ route($page, ['menu' => $menu->id]) }}" @if($selectedMenu?->id === $menu->id) aria-current="true" @endif><i class="bi bi-folder2-open"></i><span>{{ $menu->label }}<small>{{ $menu->route }}</small></span><b>{{ $actions[$menu->id]->count() }}</b></a>
+                        <a href="{{ route($page, ['menu' => $menu->id]) }}" @if($selectedMenu?->id === $menu->id) aria-current="true" @endif><i class="mw-icon icon-folder2-open"></i><span>{{ $menu->label }}<small>{{ $menu->route }}</small></span><b>{{ $actions[$menu->id]->count() }}</b></a>
                     @endforeach
                 </div>
                 <div class="iam-detail">
                     @if($selectedMenu)
-                        <div class="iam-pane-title"><i class="bi {{ $page === 'iam.menus' ? 'bi-folder2-open' : 'bi-key' }}"></i> {{ $selectedMenu->label }}</div>
+                        <div class="iam-pane-title"><i class="mw-icon {{ $page === 'iam.menus' ? 'icon-folder2-open' : 'icon-key' }}"></i> {{ $selectedMenu->label }}</div>
                         @if($page === 'iam.menus')
                             <form method="post" action="{{ route('iam.menus.update', $selectedMenu->id) }}" class="iam-detail-form">@csrf @method('PUT')
                                 <label>Route <input value="{{ $selectedMenu->route }}" readonly></label>

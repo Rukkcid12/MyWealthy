@@ -18,7 +18,7 @@
                     {{-- Select Bulan --}}
                     <div class="relative flex-1 min-w-[120px]">
                         <select name="month"
-                            class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:border-indigo-500 focus:ring-indigo-500">
+                            class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:border-teal-500 focus:ring-teal-500">
                             @foreach (range(1, 12) as $m)
                                 <option value="{{ $m }}" {{ (int) $month === (int) $m ? 'selected' : '' }}>
                                     {{ \Carbon\Carbon::create()->month($m)->translatedFormat('F') }}
@@ -30,7 +30,7 @@
                     {{-- Select Tahun --}}
                     <div class="relative flex-1 min-w-[100px]">
                         <select name="year"
-                            class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:border-indigo-500 focus:ring-indigo-500">
+                            class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:border-teal-500 focus:ring-teal-500">
                             @foreach (range(now()->year - 2, now()->year + 5) as $y)
                                 <option value="{{ $y }}" {{ (int) $year === (int) $y ? 'selected' : '' }}>
                                     {{ $y }}</option>
@@ -39,7 +39,7 @@
                     </div>
 
                     <button
-                        class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium focus:outline-none focus:ring-4 focus:ring-indigo-500 dark:bg-indigo-600 dark:hover:bg-indigo-700 dark:focus:ring-indigo-800">
+                        class="px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium focus:outline-none focus:ring-4 focus:ring-teal-500 dark:bg-teal-600 dark:hover:bg-teal-700 dark:focus:ring-teal-800">
                         Tampilkan
                     </button>
                 </div>
@@ -91,7 +91,7 @@
                                     <input type="text" name="anggaran[{{ $cat->id }}]"
                                         value="{{ old('anggaran.' . $cat->id, $prefill) }}" inputmode="numeric"
                                         class="format-angka flex-1 rounded-r-md border border-l-0 border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white
-                                           px-3 py-2.5 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500
+                                           px-3 py-2.5 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500
                                            font-mono tabular-nums">
                                 </div>
                             </div>
@@ -114,7 +114,7 @@
                                 Set 0 untuk Kosong
                             </button>
                             <button type="submit"
-                                class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium focus:outline-none focus:ring-4 focus:ring-indigo-500 dark:bg-indigo-600 dark:hover:bg-indigo-700 dark:focus:ring-indigo-800">
+                                class="px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium focus:outline-none focus:ring-4 focus:ring-teal-500 dark:bg-teal-600 dark:hover:bg-teal-700 dark:focus:ring-teal-800">
                                 Simpan Anggaran
                             </button>
                         </div>

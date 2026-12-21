@@ -1,6 +1,62 @@
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
+@import './shell.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+    --mw-paper: #ffffff;
+    --mw-ink: #132541;
+    --mw-muted: #64748b;
+    --mw-line: #e2e9ef;
+    --mw-bg: #f4f7fa;
+    --mw-brand: #087f6d;
+    --mw-brand-hover: #066958;
+    --mw-radius: 1rem;
+}
+
+html.dark {
+    --mw-paper: #192941;
+    --mw-ink: #f2f6fc;
+    --mw-muted: #b3c2d5;
+    --mw-line: #2a3b54;
+    --mw-bg: #0d192b;
+    --mw-brand: #58dfba;
+    --mw-brand-hover: #8beacf;
+}
+
+body {
+    background: var(--mw-bg);
+    color: var(--mw-ink);
+    font-family: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+.mw-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    flex: none;
+    vertical-align: -.125em;
+    stroke-width: 2;
+}
+
+:is(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--mw-brand);
+    outline-offset: 2px;
+}
+
+[x-cloak] { display: none !important; }
+
+.mw-page-header,
+.mw-guest-card {
+    background: var(--mw-paper);
+    border: 1px solid var(--mw-line);
+    color: var(--mw-ink);
+    box-shadow: 0 8px 28px rgb(19 37 65 / 6%);
+}
+
+.mw-guest-card { border-radius: var(--mw-radius); }
 
 html {
     color-scheme: light;
@@ -20,7 +76,7 @@ html.dark {
     background: rgb(9 26 40 / 32%);
     backdrop-filter: blur(5px);
     -webkit-backdrop-filter: blur(5px);
-    font-family: Jakarta, ui-sans-serif, system-ui, sans-serif;
+    font-family: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 .mw-loading-overlay.is-active {

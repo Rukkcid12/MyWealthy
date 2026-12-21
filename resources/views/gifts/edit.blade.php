@@ -43,7 +43,7 @@
                             <div class="mb-4 rounded-lg bg-emerald-500/10 p-4 text-sm text-emerald-400">
                                 Sudah dibalas.
                                 <a href="{{ route('gifts.edit', $gift->reply) }}"
-                                   class="font-medium text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                   class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                     Edit balasan
                                 </a>
                             </div>
@@ -51,17 +51,17 @@
                             <div class="mb-4 rounded-lg bg-yellow-500/10 p-4 text-sm text-yellow-400">
                                 Belum dibalas.
                                 <a href="{{ route('gifts.reply.form', $gift) }}"
-                                   class="font-medium text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                   class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                     Buat balasan
                                 </a>
                             </div>
                         @endif
                     @else
                         @if ($gift->originalGift)
-                            <div class="mb-4 rounded-lg bg-indigo-500/10 p-4 text-sm text-indigo-300">
+                            <div class="mb-4 rounded-lg bg-teal-500/10 p-4 text-sm text-teal-300">
                                 Ini adalah balasan untuk:
                                 <a href="{{ route('gifts.edit', $gift->originalGift) }}"
-                                   class="font-medium text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                   class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                     {{ $gift->originalGift->gift_date ? $gift->originalGift->gift_date->format('d/m/Y') : '-' }}
                                     • {{ $gift->originalGift->event ?: '-' }}
                                 </a>

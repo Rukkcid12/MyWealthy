@@ -16,7 +16,7 @@
                     Kembali
                 </a>
                 <a href="{{ route('gift-people.edit', $giftPerson) }}"
-                   class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+                   class="rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700">
                     Edit
                 </a>
             </div>
@@ -52,11 +52,11 @@
 
                     <div class="mt-4 flex flex-wrap gap-3 text-sm">
                         <a href="{{ route('gifts.create', ['direction' => 'received', 'person_id' => $giftPerson->id]) }}"
-                           class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                           class="text-teal-600 hover:text-teal-900 dark:text-teal-400">
                             + Catat Kado Diterima dari {{ $giftPerson->name }}
                         </a>
                         <a href="{{ route('gifts.create', ['direction' => 'given', 'person_id' => $giftPerson->id]) }}"
-                           class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                           class="text-teal-600 hover:text-teal-900 dark:text-teal-400">
                             + Catat Kado Diberikan ke {{ $giftPerson->name }}
                         </a>
                     </div>
@@ -87,7 +87,7 @@
                                         {{-- Arah --}}
                                         <td class="px-6 py-4 text-sm">
                                             <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium
-                                                {{ $gift->direction === 'given' ? 'bg-indigo-500/20 text-indigo-500' : 'bg-slate-500/20 text-slate-200' }}">
+                                                {{ $gift->direction === 'given' ? 'bg-teal-500/20 text-teal-500' : 'bg-slate-500/20 text-slate-200' }}">
                                                 {{ $gift->direction === 'given' ? 'Diberikan' : 'Diterima' }}
                                             </span>
                                         </td>
@@ -120,7 +120,7 @@
                                                     <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                                         Dibalas:
                                                         <a href="{{ route('gifts.edit', $gift->reply) }}"
-                                                           class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                                           class="text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                             {{ $gift->reply->gift_date ? $gift->reply->gift_date->format('d/m/Y') : 'lihat' }}
                                                         </a>
                                                     </div>
@@ -134,7 +134,7 @@
                                                     <div class="text-xs text-gray-500 dark:text-gray-400">
                                                         Balasan untuk:
                                                         <a href="{{ route('gifts.edit', $gift->originalGift) }}"
-                                                           class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                                           class="text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                             {{ $gift->originalGift->gift_date ? $gift->originalGift->gift_date->format('d/m/Y') : '-' }}
                                                             • {{ $gift->originalGift->event ?: '-' }}
                                                         </a>
@@ -149,13 +149,13 @@
                                         <td class="px-6 py-4 text-right text-sm font-medium">
                                             @if ($gift->direction === 'received' && !$gift->reply)
                                                 <a href="{{ route('gifts.reply.form', $gift) }}"
-                                                   class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                                   class="text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                     Balas
                                                 </a>
                                             @endif
 
                                             <a href="{{ route('gifts.edit', $gift) }}"
-                                               class="{{ ($gift->direction === 'received' && !$gift->reply) ? 'ml-4' : '' }} text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                               class="{{ ($gift->direction === 'received' && !$gift->reply) ? 'ml-4' : '' }} text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                 Edit
                                             </a>
                                         </td>

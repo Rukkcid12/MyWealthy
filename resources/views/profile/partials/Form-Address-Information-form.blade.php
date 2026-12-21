@@ -19,7 +19,7 @@
 
             <div class="flex items-center gap-3">
                 <button type="button" id="btnAddressEdit"
-                    class="px-3 py-1 rounded bg-indigo-600 text-white hover:bg-indigo-700">Update</button>
+                    class="px-3 py-1 rounded bg-teal-600 text-white hover:bg-teal-700">Update</button>
                 <button type="submit" data-save class="px-3 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700"
                     disabled>Save</button>
                 <button type="button" data-cancel
@@ -32,7 +32,7 @@
                     <x-input-label for="address_country" :value="__('Negara')" />
                     <select id="address_country" name="address_country" disabled
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                         focus:border-indigo-500 focus:ring-indigo-500
+                         focus:border-teal-500 focus:ring-teal-500
                          disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed">
                         <option value="">-- Pilih Negara --</option>
                         <option value="Indonesia"
@@ -45,7 +45,7 @@
                     <x-input-label for="address_province" :value="__('Provinsi')" />
                     <select id="address_province" name="address_province" disabled
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                         focus:border-indigo-500 focus:ring-indigo-500
+                         focus:border-teal-500 focus:ring-teal-500
                          disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed">
                         <option value="">-- Pilih Provinsi --</option>
                         @foreach ($provinces as $prov)
@@ -61,7 +61,7 @@
                     <x-input-label for="address_regency" :value="__('Kabupaten/Kota')" />
                     <select id="address_regency" name="address_regency" disabled
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                         focus:border-indigo-500 focus:ring-indigo-500
+                         focus:border-teal-500 focus:ring-teal-500
                          disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed">
                         <option value="">-- Pilih Kabupaten/Kota --</option>
                     </select>
@@ -71,7 +71,7 @@
                     <x-input-label for="address_district" :value="__('Kecamatan')" />
                     <select id="address_district" name="address_district" disabled
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                         focus:border-indigo-500 focus:ring-indigo-500
+                         focus:border-teal-500 focus:ring-teal-500
                          disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed">
                         <option value="">-- Pilih Kecamatan --</option>
                     </select>
@@ -81,7 +81,7 @@
                     <x-input-label for="address_village" :value="__('Desa/Kelurahan')" />
                     <select id="address_village" name="address_village" disabled
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                         focus:border-indigo-500 focus:ring-indigo-500
+                         focus:border-teal-500 focus:ring-teal-500
                          disabled:bg-gray-700 disabled:text-gray-400 disabled:cursor-not-allowed">
                         <option value="">-- Pilih Desa/Kelurahan --</option>
                     </select>
@@ -91,7 +91,7 @@
                     <x-input-label for="address_hamlet" :value="__('Dusun')" />
                     <input id="address_hamlet" name="address_hamlet" type="text"
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                        focus:border-indigo-500 focus:ring-indigo-500"
+                        focus:border-teal-500 focus:ring-teal-500"
                         value="{{ old('address_hamlet', $user->address_hamlet) }}" readonly />
                 </div>
 
@@ -99,7 +99,7 @@
                     <x-input-label for="address_rw" :value="__('RW')" />
                     <input id="address_rw" name="address_rw" type="text"
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                        focus:border-indigo-500 focus:ring-indigo-500"
+                        focus:border-teal-500 focus:ring-teal-500"
                         value="{{ old('address_rw', $user->address_rw) }}" readonly />
                 </div>
 
@@ -107,7 +107,7 @@
                     <x-input-label for="address_rt" :value="__('RT')" />
                     <input id="address_rt" name="address_rt" type="text"
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                        focus:border-indigo-500 focus:ring-indigo-500"
+                        focus:border-teal-500 focus:ring-teal-500"
                         value="{{ old('address_rt', $user->address_rt) }}" readonly />
                 </div>
 
@@ -115,7 +115,7 @@
                     <x-input-label for="address_street" :value="__('Alamat Jalan')" />
                     <input id="address_street" name="address_street" type="text"
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                        focus:border-indigo-500 focus:ring-indigo-500"
+                        focus:border-teal-500 focus:ring-teal-500"
                         value="{{ old('address_street', $user->address_street) }}" readonly />
                 </div>
 
@@ -123,7 +123,7 @@
                     <x-input-label for="address_postal_code" :value="__('Kode Pos')" />
                     <input id="address_postal_code" name="address_postal_code" type="text"
                         class="mt-1 block w-full rounded-md border-gray-700 bg-gray-800 text-gray-300
-                        focus:border-indigo-500 focus:ring-indigo-500"
+                        focus:border-teal-500 focus:ring-teal-500"
                         value="{{ old('address_postal_code', $user->address_postal_code) }}" readonly />
                 </div>
 

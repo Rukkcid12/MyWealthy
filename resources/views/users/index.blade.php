@@ -19,7 +19,7 @@
                 @endif
 
                 <a href="{{ route('users.create') }}"
-                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out">
+                    class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out">
                     + Tambah User Baru
                 </a>
             </div>
@@ -92,7 +92,7 @@
                                             <div class="flex justify-center items-center space-x-4">
 
                                                 <a href="{{ route('users.edit', $user->id) }}"
-                                                    class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 font-bold transition duration-150 ease-in-out">
+                                                    class="text-teal-600 hover:text-teal-900 dark:text-teal-400 dark:hover:text-teal-300 font-bold transition duration-150 ease-in-out">
                                                     Edit
                                                 </a>
 

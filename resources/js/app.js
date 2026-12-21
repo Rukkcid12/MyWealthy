@@ -1,4 +1,4 @@
-import './bootstrap';
+import './http';
 import './theme';
 
 // Bind sekali saja

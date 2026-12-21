@@ -89,7 +89,7 @@
                                     <tr>
                                         <td class="px-6 py-4 text-sm text-gray-900 dark:text-white">
                                             <a href="{{ route('gift-people.show', $p) }}"
-                                                class="font-medium text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                                class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                 {{ $p->name }}
                                             </a>
                                         </td>
@@ -98,7 +98,7 @@
                                         </td>
                                         <td class="px-6 py-4 text-right text-sm font-medium">
                                             <a href="{{ route('gift-people.edit', $p) }}"
-                                                class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                                class="text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                 Edit
                                             </a>
 

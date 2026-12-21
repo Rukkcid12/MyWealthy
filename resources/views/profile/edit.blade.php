@@ -6,11 +6,11 @@
     <div id="iam" class="iam-console profile-console">
         <div class="iam-heading">
             <div>
-                <div class="iam-title"><i class="bi bi-person-circle"></i> MYWEALTHY</div>
+                <div class="iam-title"><i class="mw-icon icon-person-circle"></i> MYWEALTHY</div>
                 <h1>Profile</h1>
                 <p>Kelola informasi, alamat, dan keamanan akun Anda.</p>
             </div>
-            <span class="iam-heading-icon"><i class="bi bi-person-badge"></i></span>
+            <span class="iam-heading-icon"><i class="mw-icon icon-person-badge"></i></span>
         </div>
 
         <section class="iam-card profile-summary">
@@ -38,7 +38,7 @@
                     <input id="quickPhotoInput" type="file" name="photo"
                         accept="image/png,image/jpeg,image/jpg,image/webp" class="hidden">
                     <button type="button" id="choosePhotoBtn" class="primary">
-                        <i class="bi bi-camera"></i> Ganti foto
+                        <i class="mw-icon icon-camera"></i> Ganti foto
                     </button>
                 </form>
             </div>
@@ -46,20 +46,20 @@
 
         <nav class="iam-tabs profile-tabs" aria-label="Pengaturan profil">
             <a id="profile-tab-general" href="#panel-general" data-tab="general" role="tab" aria-controls="panel-general"
-                aria-selected="true" aria-current="page"><i class="bi bi-person"></i> Informasi umum</a>
+                aria-selected="true" aria-current="page"><i class="mw-icon icon-person"></i> Informasi umum</a>
             <a id="profile-tab-address" href="#panel-address" data-tab="address" role="tab" aria-controls="panel-address"
-                aria-selected="false"><i class="bi bi-geo-alt"></i> Alamat</a>
+                aria-selected="false"><i class="mw-icon icon-geo-alt"></i> Alamat</a>
             <a id="profile-tab-security" href="#panel-security" data-tab="security" role="tab" aria-controls="panel-security"
-                aria-selected="false"><i class="bi bi-shield-lock"></i> Keamanan</a>
+                aria-selected="false"><i class="mw-icon icon-shield-lock"></i> Keamanan</a>
             <a id="profile-tab-danger" href="#panel-danger" data-tab="danger" role="tab" aria-controls="panel-danger"
-                aria-selected="false"><i class="bi bi-person-x"></i> Hapus akun</a>
+                aria-selected="false"><i class="mw-icon icon-person-x"></i> Hapus akun</a>
         </nav>
 
         @if (session('status') === 'profile-updated')
-            <div class="iam-message" role="status"><i class="bi bi-check-circle-fill"></i>Profil berhasil diperbarui.</div>
+            <div class="iam-message" role="status"><i class="mw-icon icon-check-circle-fill"></i>Profil berhasil diperbarui.</div>
         @endif
         @if ($errors->any())
-            <div class="iam-message error" role="alert"><i class="bi bi-exclamation-circle-fill"></i>{{ $errors->first() }}</div>
+            <div class="iam-message error" role="alert"><i class="mw-icon icon-exclamation-circle-fill"></i>{{ $errors->first() }}</div>
         @endif
 
         <div id="profilePanels" class="profile-panels">

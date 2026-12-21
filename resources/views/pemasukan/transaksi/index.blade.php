@@ -140,7 +140,7 @@
                                             {{ $income->description ?? '-' }}</td>
                                         <td class="px-6 py-4 text-right text-sm font-medium">
                                             <button @click="openEditModal({{ json_encode($income) }})"
-                                                class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">Edit</button>
+                                                class="text-teal-600 hover:text-teal-900 dark:text-teal-400">Edit</button>
                                             <button @click="openDeleteModal({{ $income->id }})"
                                                 class="ml-4 text-red-600 hover:text-red-900 dark:text-red-400">Hapus</button>
                                         </td>

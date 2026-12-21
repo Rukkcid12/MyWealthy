@@ -1,54 +1,71 @@
-import $ from 'jquery';
 import Chart from 'chart.js/auto';
-import grid from 'bootstrap/dist/css/bootstrap-grid.min.css?inline';
-import icons from 'bootstrap-icons/font/bootstrap-icons.min.css?raw';
-import iconFont from 'bootstrap-icons/font/fonts/bootstrap-icons.woff2?inline';
-import jakarta from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?inline';
-import shell from '../css/shell.css?inline';
+import { replaceIcon } from './icons';
 
-if (document.querySelector('#mwSide, #loginForm')) {
-    window.Chart = Chart;
-    const style = document.createElement('style');
-    style.textContent = (document.querySelector('#overview') ? grid : '') +
-        icons.replace(/src:[^}]+?format\(["']?woff["']?\)/, 'src:url('+iconFont+')') +
-        '@font-face{font-family:Jakarta;font-weight:200 800;src:url('+jakarta+')}' + shell;
-    document.head.append(style);
-}
-if (document.querySelector('#mwSide')) {
+window.Chart = Chart;
+
+const side = document.getElementById('mwSide');
+if (side) {
     const mobile = matchMedia('(max-width: 980px)');
+    const toggle = document.getElementById('mwToggle');
+    const shade = document.getElementById('mwShade');
+
     function setOpen(open) {
-        $('body').toggleClass('navOpen',open);
-        $('#mwToggle').attr('aria-expanded',String(open));
-        $('#mwSide').prop('inert',mobile.matches && !open);
-        $('#mwShade').prop('hidden',!open || !mobile.matches);
+        document.body.classList.toggle('navOpen', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        side.inert = mobile.matches && !open;
+        shade.hidden = !open || !mobile.matches;
     }
-    function reset(){setOpen(!mobile.matches && localStorage.mwNav !== 'closed')}
+
+    function reset() {
+        setOpen(!mobile.matches && localStorage.mwNav !== 'closed');
+    }
+
     reset();
-    mobile.addEventListener('change',reset);
-    $('#mwToggle,#mwShade').on('click',()=>{
-        const open = !$('body').hasClass('navOpen');
-        setOpen(open);
-        if (!mobile.matches) localStorage.mwNav=open?'open':'closed';
-        if (mobile.matches && open) $('.mwBrand').trigger('focus');
-    });
-    $('#mwSide summary').on('click',function(event){
-        if (mobile.matches || $('body').hasClass('navOpen')) return;
+    mobile.addEventListener('change', reset);
+    for (const element of [toggle, shade]) {
+        element.addEventListener('click', () => {
+            const open = !document.body.classList.contains('navOpen');
+            setOpen(open);
+            if (!mobile.matches) localStorage.mwNav = open ? 'open' : 'closed';
+            if (mobile.matches && open) side.querySelector('.mwBrand')?.focus();
+        });
+    }
+
+    side.querySelectorAll('summary').forEach(summary => summary.addEventListener('click', event => {
+        if (mobile.matches || document.body.classList.contains('navOpen')) return;
         event.preventDefault();
         setOpen(true);
-        this.parentElement.open = true;
-        this.scrollIntoView({block:'nearest'});
-    });
-    $(document).on('keydown',e=>{
-        if(e.key==='Escape' && mobile.matches){setOpen(false);$('#mwToggle').trigger('focus')}
+        summary.parentElement.open = true;
+        summary.scrollIntoView({ block: 'nearest' });
+    }));
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && mobile.matches) {
+            setOpen(false);
+            toggle.focus();
+        }
     });
 }
 
-$('#showPassword').on('click', function(){
-    const visible = $('#password').attr('type') === 'password';
-    $('#password').attr('type',visible ? 'text' : 'password');
-    $(this).attr('aria-pressed',String(visible)).find('i').toggleClass('bi-eye bi-eye-slash');
+const showPassword = document.getElementById('showPassword');
+showPassword?.addEventListener('click', () => {
+    const password = document.getElementById('password');
+    const visible = password.type === 'password';
+    password.type = visible ? 'text' : 'password';
+    showPassword.setAttribute('aria-pressed', String(visible));
+    replaceIcon(showPassword.querySelector('.mw-icon'), visible ? 'eye-slash' : 'eye');
 });
-$('#loginForm').on('submit',function(){
-    $(this).find(':submit').prop('disabled',true).text('Memeriksa…');
+
+const loginForm = document.getElementById('loginForm');
+loginForm?.addEventListener('submit', () => {
+    const button = loginForm.querySelector(':scope [type=submit]');
+    button.disabled = true;
+    button.textContent = 'Memeriksa…';
 });
-$(window).on('pageshow',()=>$('#loginForm :submit').prop('disabled',false).text('Masuk'));
+window.addEventListener('pageshow', () => {
+    const button = loginForm?.querySelector(':scope [type=submit]');
+    if (button) {
+        button.disabled = false;
+        button.textContent = 'Masuk';
+    }
+});

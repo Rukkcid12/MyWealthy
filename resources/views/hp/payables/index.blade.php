@@ -8,7 +8,7 @@
 
         // Definisikan base style untuk form agar konsisten
         $inputStyle =
-            'block w-full rounded-md border-gray-300 bg-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white sm:text-sm';
+            'block w-full rounded-md border-gray-300 bg-white shadow-sm focus:border-teal-500 focus:ring-teal-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white sm:text-sm';
         $labelStyle = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
         $buttonPrimary =
             'rounded-lg bg-blue-700 px-5 py-2.5 text-center text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800';
@@ -164,7 +164,7 @@
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                         <div class="flex items-center justify-end space-x-2">
                                             <button @click="openEditModal({{ json_encode($p) }})"
-                                                class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">Edit</button>
+                                                class="text-teal-600 hover:text-teal-900 dark:text-teal-400">Edit</button>
                                             @if ($sisa == $p->loan_amount)
                                                 <button @click="openDeleteModal({{ $p->id }})"
                                                     class="text-red-600 hover:text-red-900 dark:text-red-400">Hapus</button>

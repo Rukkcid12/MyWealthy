@@ -22,27 +22,27 @@ $groups = $access->navigation($groups);
 @foreach($items as [$icon,$label,$dest])
 @if(is_array($dest))
 <details @if(request()->routeIs(...array_keys($dest))) open @endif>
-<summary aria-label="{{ $label }}" title="{{ $label }}"><i class="bi bi-{{ $icon }}"></i>{{ $label }}<i class="bi bi-chevron-down"></i></summary>
+<summary aria-label="{{ $label }}" title="{{ $label }}"><i class="mw-icon icon-{{ $icon }}"></i>{{ $label }}<i class="mw-icon icon-chevron-down"></i></summary>
 @foreach($dest as $target=>$name)
 <a href="{{ route($target) }}" @if(request()->routeIs($target)) aria-current="page" @endif>{{ $name }}</a>
 @endforeach
 </details>
 @else
-<a aria-label="{{ $label }}" title="{{ $label }}" href="{{ route($dest) }}" @if(request()->routeIs($dest)) aria-current="page" @endif><i class="bi bi-{{ $icon }}"></i>{{ $label }}</a>
+<a aria-label="{{ $label }}" title="{{ $label }}" href="{{ route($dest) }}" @if(request()->routeIs($dest)) aria-current="page" @endif><i class="mw-icon icon-{{ $icon }}"></i>{{ $label }}</a>
 @endif
 @endforeach
 @endforeach
 </nav>
 <form method="POST" action="{{ route('logout') }}">@csrf
-<button aria-label="Keluar" title="Keluar"><i class="bi bi-box-arrow-right"></i>Keluar</button></form>
+<button aria-label="Keluar" title="Keluar"><i class="mw-icon icon-box-arrow-right"></i>Keluar</button></form>
 </aside>
 <div id="mwBar">
-<button id="mwToggle" aria-label="Buka atau tutup navigasi" aria-controls="mwSide"><i class="bi bi-layout-sidebar"></i></button>
+<button id="mwToggle" aria-label="Buka atau tutup navigasi" aria-controls="mwSide"><i class="mw-icon icon-layout-sidebar"></i></button>
 <span>Keuangan keluarga</span>
 <select id="mwThemeSelect" class="mwThemeSelect" aria-label="Tema tampilan" title="Tema tampilan">
     <option value="default">Default</option>
     <option value="light">Light</option>
     <option value="dark">Night</option>
 </select>
-<a href="{{ route('profile.edit') }}"><b>{{ mb_strtoupper(mb_substr(auth()->user()->name,0,1)) }}</b>{{ auth()->user()->name }}<i class="bi bi-chevron-right"></i></a>
+<a href="{{ route('profile.edit') }}"><b>{{ mb_strtoupper(mb_substr(auth()->user()->name,0,1)) }}</b>{{ auth()->user()->name }}<i class="mw-icon icon-chevron-right"></i></a>
 </div>

@@ -20,7 +20,7 @@
     @csrf @method('patch')
 
     <div class="flex items-center gap-2">
-        <button type="button" data-edit class="px-3 py-1 rounded bg-indigo-600 text-white">Update</button>
+        <button type="button" data-edit class="px-3 py-1 rounded bg-teal-600 text-white">Update</button>
         <button type="submit" data-save class="px-3 py-1 rounded bg-emerald-600 text-white" disabled>Save</button>
         <button type="button" data-cancel class="px-3 py-1 rounded bg-gray-600 text-white hidden">Cancel</button>
     </div>
@@ -29,28 +29,28 @@
         <div>
         <x-input-label for="first_name" :value="__('Nama Depan')" />
         <input id="first_name" name="first_name" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('first_name', $user->first_name) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="last_name" :value="__('Nama Belakang')" />
         <input id="last_name" name="last_name" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('last_name', $user->last_name) }}" readonly />
         </div>
 
         <div class="md:col-span-2">
         <x-input-label for="email" :value="__('Email')" />
         <input id="email" name="email" type="email" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('email', $user->email) }}" readonly />
         </div>
 
         <div class="md:col-span-2">
         <x-input-label for="phone" :value="__('Nomor HP')" />
         <input id="phone" name="phone" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('phone', $user->phone) }}" readonly />
         </div>
     </div>
@@ -58,7 +58,7 @@
     <div>
         <x-input-label for="bio" :value="__('Bio')" />
         <textarea id="bio" name="bio" rows="4" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 readonly>{{ old('bio', $user->bio) }}</textarea>
     </div>
     </form>
@@ -70,7 +70,7 @@
     @csrf @method('patch')
 
     <div class="flex items-center gap-2">
-        <button type="button" data-edit class="px-3 py-1 rounded bg-indigo-600 text-white">Update</button>
+        <button type="button" data-edit class="px-3 py-1 rounded bg-teal-600 text-white">Update</button>
         <button type="submit" data-save class="px-3 py-1 rounded bg-emerald-600 text-white" disabled>Save</button>
         <button type="button" data-cancel class="px-3 py-1 rounded bg-gray-600 text-white hidden">Cancel</button>
     </div>
@@ -79,70 +79,70 @@
         <div class="md:col-span-2">
         <x-input-label for="address_street" :value="__('Alamat Jalan')" />
         <input id="address_street" name="address_street" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_street', $user->address_street) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_rt" :value="__('RT')" />
         <input id="address_rt" name="address_rt" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_rt', $user->address_rt) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_rw" :value="__('RW')" />
         <input id="address_rw" name="address_rw" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_rw', $user->address_rw) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_hamlet" :value="__('Dusun')" />
         <input id="address_hamlet" name="address_hamlet" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_hamlet', $user->address_hamlet) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_village" :value="__('Desa')" />
         <input id="address_village" name="address_village" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_village', $user->address_village) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_postal_code" :value="__('Kode Pos')" />
         <input id="address_postal_code" name="address_postal_code" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_postal_code', $user->address_postal_code) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_district" :value="__('Kecamatan')" />
         <input id="address_district" name="address_district" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_district', $user->address_district) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_regency" :value="__('Kabupaten/Kota')" />
         <input id="address_regency" name="address_regency" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_regency', $user->address_regency) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_province" :value="__('Provinsi')" />
         <input id="address_province" name="address_province" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_province', $user->address_province) }}" readonly />
         </div>
 
         <div>
         <x-input-label for="address_country" :value="__('Negara')" />
         <input id="address_country" name="address_country" type="text" class="mt-1 block w-full rounded-md
-                border-gray-700 bg-gray-800 text-gray-300 focus:border-indigo-500 focus:ring-indigo-500"
+                border-gray-700 bg-gray-800 text-gray-300 focus:border-teal-500 focus:ring-teal-500"
                 value="{{ old('address_country', $user->address_country) }}" readonly />
         </div>
     </div>

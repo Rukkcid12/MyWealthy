@@ -39,7 +39,7 @@
                                         Jenis Pemasukan<span class="text-red-500">*</span>
                                     </label>
                                     <input type="text" id="name" name="name" value="{{ old('name') }}"
-                                        class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
+                                        class="w-full rounded-lg border-gray-300 bg-white text-gray-900 shadow-sm focus:border-teal-500 focus:ring-teal-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 sm:text-sm py-2.5"
                                         placeholder="Gaji" required>
                                 </div>
 
@@ -89,7 +89,7 @@
                                                     {{ $item->description ?? '-' }}</td>
                                                 <td class="whitespace-nowrap px-6 py-4 text-center text-sm font-medium">
                                                     <button @click="openEditModal({{ json_encode($item) }})"
-                                                        class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300">Edit</button>
+                                                        class="text-teal-600 hover:text-teal-900 dark:text-teal-400 dark:hover:text-teal-300">Edit</button>
                                                     <button @click="openDeleteModal({{ $item->id }})"
                                                         class="ml-4 text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300">Hapus</button>
                                                 </td>

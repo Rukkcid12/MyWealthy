@@ -3,7 +3,7 @@
     {{-- Logo + caption (klik -> Login) --}}
     <div class="mb-8 text-center">
         <a href="{{ route('login') }}" title="Kembali ke Login"
-            class="inline-block rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="inline-block rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
             <img src="{{ asset('images/logo.png') }}" alt="Logo" class="mx-auto h-20 sm:h-24 md:h-28 w-auto" />
         </a>
     </div>
@@ -66,8 +66,8 @@
             </a>
 
             <button id="sendBtn" type="submit"
-                class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white
-                           hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
+                class="inline-flex items-center rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white
+                           hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60">
                 ATUR ULANG KATA SANDI SUREL
             </button>
         </div>

@@ -200,7 +200,7 @@
                                         {{-- Orang --}}
                                         <td class="px-6 py-4 text-sm text-gray-900 dark:text-white">
                                             <a href="{{ route('gift-people.show', $gift->person) }}"
-                                               class="font-medium text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                               class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                 {{ $gift->person->name }}
                                             </a>
                                             @if ($gift->person->relationship)
@@ -268,7 +268,7 @@
                                             <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
                                                 @if ($gift->originalGift)
                                                     <a href="{{ route('gifts.edit', $gift->originalGift) }}"
-                                                       class="text-xs text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                                       class="text-xs text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                         {{ $gift->originalGift->gift_date ? $gift->originalGift->gift_date->format('d/m/Y') : '-' }}
                                                         • {{ $gift->originalGift->event ?: '-' }}
                                                     </a>
@@ -282,13 +282,13 @@
                                         <td class="px-6 py-4 text-right text-sm font-medium">
                                             @if ($tab !== 'given' && !$gift->reply)
                                                 <a href="{{ route('gifts.reply.form', $gift) }}"
-                                                   class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                                   class="text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                     Balas
                                                 </a>
                                             @endif
 
                                             <a href="{{ route('gifts.edit', $gift) }}"
-                                               class="{{ ($tab !== 'given' && !$gift->reply) ? 'ml-4' : '' }} text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                                               class="{{ ($tab !== 'given' && !$gift->reply) ? 'ml-4' : '' }} text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                 Edit
                                             </a>
 

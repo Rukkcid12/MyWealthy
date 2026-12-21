@@ -6,7 +6,7 @@
         // Helper untuk tampilan
         $cardStyle = 'bg-white dark:bg-gray-800 p-6 shadow-sm border border-gray-200 dark:border-gray-700 rounded-2xl';
         $inputStyle =
-            'w-full rounded-md border-gray-300 bg-white text-sm text-gray-700 focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300';
+            'w-full rounded-md border-gray-300 bg-white text-sm text-gray-700 focus:border-teal-500 focus:ring-teal-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300';
         $labelStyle = 'block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1';
         $userLabel =
             $uid === 'all'
@@ -33,7 +33,7 @@
         <div><h1>Ringkasan keuangan</h1>
         <p>{{ $uid === 'all' ? 'Semua anggota' : $userLabel }} · {{ $mode === 'year' ? $ySel : Carbon\Carbon::create($ySel,$mSel,1)->locale('id')->translatedFormat('F Y') }}</p></div>
         <details class="mwFilter">
-            <summary><i class="bi bi-calendar3"></i> Filter periode <i class="bi bi-chevron-down"></i></summary>
+            <summary><i class="mw-icon icon-calendar3"></i> Filter periode <i class="mw-icon icon-chevron-down"></i></summary>
             <form method="GET" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 <div><label for="mode" class="{{ $labelStyle }}">Mode Waktu</label><select name="mode" id="mode"
                         class="{{ $inputStyle }}" onchange="this.form.submit()">
@@ -67,7 +67,7 @@
                         </select></div>
                 @endif
                 <div class="flex items-end"><button type="submit"
-                        class="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 shadow-sm transition-colors">Terapkan</button>
+                        class="w-full rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 shadow-sm transition-colors">Terapkan</button>
                 </div>
             </form>
 
@@ -75,18 +75,18 @@
     </div>
     <div class="mwMetrics">
     @foreach([['Saldo terkini','wallet2',$totalBalance],['Pemasukan','arrow-down-left',$totalIncome],['Pengeluaran','arrow-up-right',$totalExpense],['Aset bersih','layers',$netWorth]] as [$label,$icon,$amount])
-        <article><div><i class="bi bi-{{ $icon }}"></i>{{ $label }}</div>
+        <article><div><i class="mw-icon icon-{{ $icon }}"></i>{{ $label }}</div>
         <strong>Rp {{ number_format($amount ?? 0,0,',','.') }}</strong></article>
     @endforeach
     </div>
-    <div class="row mwCharts">
-        <div class="col-xl-8">
+    <div class="mwCharts grid grid-cols-1 xl:grid-cols-3">
+        <div class="xl:col-span-2">
             <section class="{{ $cardStyle }}">
                 <h3>Arus kas <small>{{ $ySel }}</small></h3>
                 <div style="position:relative;height:290px"><canvas id="lineBudget"></canvas></div>
             </section>
         </div>
-        <div class="col-xl-4">
+        <div class="xl:col-span-1">
                 <div class="{{ $cardStyle }}">
                     <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">
                         Komposisi saldo

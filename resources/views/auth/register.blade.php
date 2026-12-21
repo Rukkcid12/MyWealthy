@@ -3,7 +3,7 @@
     {{-- Logo + caption (klik -> login) --}}
     <div class="mb-8 text-center">
         <a href="{{ route('login') }}" title="Kembali ke Login"
-            class="inline-block rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="inline-block rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
             <img src="{{ asset('images/logo.png') }}" alt="Logo" class="mx-auto h-20 sm:h-24 md:h-28 w-auto" />
         </a>
     </div>
@@ -85,7 +85,7 @@
                 </span>
 
                 <button type="button" id="togglePassword"
-                    class="absolute inset-y-0 right-0 me-2 my-1 rounded-md px-3 text-xs font-medium text-gray-500 hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    class="absolute inset-y-0 right-0 me-2 my-1 rounded-md px-3 text-xs font-medium text-gray-500 hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-teal-500">
                     Tampilkan
                 </button>
 
@@ -97,7 +97,7 @@
             <div class="mt-2 space-y-1">
                 <p id="capsHint" class="hidden text-xs text-amber-400">Caps Lock aktif — periksa huruf besar/kecil.</p>
                 <div class="h-1.5 w-full overflow-hidden rounded bg-gray-700">
-                    <div id="pwdStrengthBar" class="h-full w-0 bg-indigo-500 transition-all"></div>
+                    <div id="pwdStrengthBar" class="h-full w-0 bg-teal-500 transition-all"></div>
                 </div>
                 <p id="pwdStrengthText" class="text-xs text-gray-400">Kekuatan password: —</p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
@@ -123,7 +123,7 @@
                 </span>
 
                 <button type="button" id="togglePassword2"
-                    class="absolute inset-y-0 right-0 me-2 my-1 rounded-md px-3 text-xs font-medium text-gray-500 hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    class="absolute inset-y-0 right-0 me-2 my-1 rounded-md px-3 text-xs font-medium text-gray-500 hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-teal-500">
                     Tampilkan
                 </button>
 
@@ -145,14 +145,14 @@
                 {{-- Button ke Login (explicit) --}}
                 <a href="{{ route('login') }}"
                     class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold
-                          text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                          text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
                     Ke Login
                 </a>
 
                 {{-- Submit Register --}}
                 <button id="registerBtn" type="submit"
-                    class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white
-                               hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
+                    class="inline-flex items-center rounded-md bg-teal-600 px-4 py-2 text-sm font-semibold text-white
+                               hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-60">
                     REGISTER
                 </button>
             </div>

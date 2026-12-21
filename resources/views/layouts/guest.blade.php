@@ -7,22 +7,15 @@
 
         <title>{{ config('app.name', 'MyWealthy') }}</title>
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
-
         <!-- Scripts -->
         @include('layouts.assets')
     </head>
-    <body class="text-gray-900 antialiased">
-        <div class="min-h-screen flex flex-col items-center justify-center bg-gray-100 pt-6 sm:pt-0">
-            <div>
-                <a href="/">
-                    <x-application-logo class="h-20 w-20 fill-current text-gray-500" />
-                </a>
-            </div>
-
-            <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
+    <body class="antialiased">
+        <div class="min-h-screen flex flex-col items-center justify-center bg-[var(--mw-bg)] px-4 py-8">
+            <a href="{{ route('login') }}" class="mb-6 flex items-center gap-3 text-xl font-extrabold text-[var(--mw-ink)]">
+                @include('layouts.mark') MyWealthy
+            </a>
+            <div class="mw-guest-card w-full sm:max-w-md px-6 py-6 sm:px-8">
                 {{ $slot }}
             </div>
         </div>
