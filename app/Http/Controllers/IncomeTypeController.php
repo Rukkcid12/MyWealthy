@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 // Hapus 'use Auth' karena tidak lagi digunakan
 // use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule; // Tambahkan Rule untuk validasi
+use App\Support\DataGrid;
 
 class IncomeTypeController extends Controller
 {
@@ -18,23 +19,20 @@ class IncomeTypeController extends Controller
 
     public function index(Request $request)
     {
-        $q = trim((string) $request->get('q', ''));
-
-        // --- PERUBAHAN: Hapus filter ->where('user_id', Auth::id()) ---
-        $incomeTypes = IncomeType::query()
-            ->when($q !== '', function ($qq) use ($q) {
-                $qq->where(function ($sub) use ($q) {
-                    $sub->where('name', 'like', "%{$q}%")
-                        ->orWhere('description', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('name')
-            ->paginate(20)
-            ->withQueryString();
+        $incomeTypes = DataGrid::paginate(
+            IncomeType::query(),
+            $request,
+            ['name', 'description'],
+            sorts: ['name' => fn ($query) => $query->orderBy('name')->orderBy('id')],
+            defaultSort: 'name',
+            gridColumns: [
+                'name' => ['field' => 'name', 'type' => 'text'],
+                'description' => ['field' => 'description', 'type' => 'text'],
+            ],
+        );
 
         return view('pemasukan.jenis.index', [
             'incomeTypes' => $incomeTypes,
-            'q'     => $q,
         ]);
     }
 

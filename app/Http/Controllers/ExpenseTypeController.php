@@ -6,14 +6,24 @@ use App\Models\ExpenseType;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use App\Support\DataGrid;
 
 
 class ExpenseTypeController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        // --- PERUBAHAN: Ambil semua data, bukan berdasarkan user ---
-        $expenseTypes = ExpenseType::latest()->paginate(10);
+        $expenseTypes = DataGrid::paginate(
+            ExpenseType::query(),
+            $request,
+            ['name', 'description'],
+            sorts: ['name' => fn ($query) => $query->orderBy('name')->orderBy('id')],
+            defaultSort: 'name',
+            gridColumns: [
+                'name' => ['field' => 'name', 'type' => 'text'],
+                'description' => ['field' => 'description', 'type' => 'text'],
+            ],
+        );
 
         return view('pengeluaran.jenis.index', compact('expenseTypes'));
     }

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use App\Support\CurrentAmount;
+use App\Support\DataGrid;
 
 class IncomeController extends Controller
 {
@@ -18,7 +19,7 @@ class IncomeController extends Controller
      * $accounts: setiap item PUNYA ->id, ->name, ->display_label, ->current_amount
      * supaya kompatibel dengan semua varian blade.
      */
-    public function index()
+    public function index(Request $request)
     {
         $userId = Auth::id();
 
@@ -44,14 +45,47 @@ class IncomeController extends Controller
 
         $incomeTypes = IncomeType::orderBy('name')->get(['id', 'name']);
 
-        $incomes = Income::query()
-            ->with(['openingBalance:id,name', 'incomeType:id,name'])
-            ->where('user_id', $userId)
-            ->latest('transaction_date')
-            ->latest('id')
-            ->paginate(10);
+        $baseQuery = Income::query()->where('user_id', $userId);
+        $monthStart = now()->startOfMonth()->toDateString();
+        $monthEnd = now()->endOfMonth()->toDateString();
+        $monthTotal = (clone $baseQuery)->whereBetween('transaction_date', [$monthStart, $monthEnd])->sum('amount');
+        $monthCount = (clone $baseQuery)->whereBetween('transaction_date', [$monthStart, $monthEnd])->count();
+        $totalCount = (clone $baseQuery)->count();
 
-        return view('pemasukan.transaksi.index', compact('accounts', 'incomeTypes', 'incomes'));
+        $incomes = DataGrid::paginate(
+            $baseQuery->with(['openingBalance:id,name', 'incomeType:id,name']),
+            $request,
+            ['description', 'openingBalance.name', 'incomeType.name'],
+            [
+                'account' => fn ($query, $value) => ctype_digit($value) ? $query->where('opening_balance_id', $value) : null,
+                'type' => fn ($query, $value) => ctype_digit($value) ? $query->where('income_type_id', $value) : null,
+                'date_from' => fn ($query, $value) => $this->validDate($value) ? $query->whereDate('transaction_date', '>=', $value) : null,
+                'date_to' => fn ($query, $value) => $this->validDate($value) ? $query->whereDate('transaction_date', '<=', $value) : null,
+            ],
+            [
+                'newest' => fn ($query) => $query->orderByDesc('transaction_date')->orderByDesc('id'),
+                'oldest' => fn ($query) => $query->orderBy('transaction_date')->orderBy('id'),
+                'amount_high' => fn ($query) => $query->orderByDesc('amount')->orderByDesc('id'),
+                'amount_low' => fn ($query) => $query->orderBy('amount')->orderByDesc('id'),
+            ],
+            'newest',
+            gridColumns: [
+                'date' => ['field' => 'transaction_date', 'type' => 'date'],
+                'account' => ['field' => 'openingBalance.name', 'type' => 'text'],
+                'type' => ['field' => 'incomeType.name', 'type' => 'text'],
+                'amount' => ['field' => 'amount', 'type' => 'number'],
+                'description' => ['field' => 'description', 'type' => 'text'],
+            ],
+        );
+
+        return view('pemasukan.transaksi.index', compact('accounts', 'incomeTypes', 'incomes', 'monthTotal', 'monthCount', 'totalCount'));
+    }
+
+    private function validDate(string $value): bool
+    {
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value;
     }
 
     private function normalizeAmount(string $formattedAmount): float
@@ -112,7 +146,7 @@ class IncomeController extends Controller
 
         CurrentAmount::sync((int)$validated['opening_balance_id']); // ground truth
 
-        return back()->with('status', 'Transaksi pemasukan berhasil disimpan.');
+        return to_route('pemasukan.transaksi.index', ['tab' => 'history'])->with('status', 'Transaksi pemasukan berhasil disimpan.');
     }
 
     public function update(Request $request, $id)
@@ -140,10 +174,12 @@ class IncomeController extends Controller
 
         $oldId = (int)$income->opening_balance_id;
         $newId = (int)$validated['opening_balance_id'];
+        $newAccount = OpeningBalance::where('user_id', $userId)->findOrFail($newId, ['bank_id']);
 
         $updateData = array_merge($validated, ['amount' => $amount, 'formatted_amount' => null,]);
 
         unset($updateData['formatted_amount']);
+        $updateData['bank_id'] = $newAccount->bank_id;
 
         DB::transaction(fn() => $income->update($updateData));
 
