@@ -17,6 +17,6 @@ class Province extends Model
     // 2. Tambahkan 'id' ke fillable agar bisa diisi saat Create/Seeding
     protected $fillable = [
         'id',   // <--- WAJIB ADA
-        'name',
+        'province_name',
     ];
 }

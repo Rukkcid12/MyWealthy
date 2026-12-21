@@ -1,3 +1,158 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.mw-loading-overlay {
+    position: fixed;
+    z-index: 9999;
+    inset: 0;
+    display: none;
+    place-items: center;
+    padding: 1.25rem;
+    background: rgb(9 26 40 / 32%);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    font-family: Jakarta, ui-sans-serif, system-ui, sans-serif;
+}
+
+.mw-loading-overlay.is-active {
+    display: grid;
+}
+
+.mw-loading-overlay__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.1rem;
+    padding: 1.25rem;
+    color: #fff;
+    text-shadow: 0 2px 12px rgb(0 0 0 / 35%);
+}
+
+.mw-loading-overlay__brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .75rem;
+}
+
+.mw-loading-overlay__logo {
+    position: relative;
+    display: grid;
+    width: 76px;
+    height: 76px;
+    place-items: center;
+}
+
+.mw-loading-overlay__orbit {
+    position: absolute;
+    inset: 0;
+    border: 2px solid rgb(222 255 247 / 35%);
+    border-top-color: #52e3bd;
+    border-right-color: #b7ffe9;
+    border-radius: 50%;
+    animation: mw-loading-orbit .9s linear infinite;
+}
+
+.mw-loading-overlay__mark {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    place-items: center;
+    border-radius: 16px;
+    background: rgb(82 227 189 / 18%);
+}
+
+.mw-loading-overlay__mark svg {
+    width: 42px;
+    height: 42px;
+}
+
+.mw-loading-overlay__name {
+    color: #fff;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -.045em;
+}
+
+.mw-loading-overlay__slow {
+    display: none;
+    min-height: 34px;
+    align-items: center;
+    gap: .6rem;
+    color: #e0f3f0;
+    font-size: .88rem;
+    font-weight: 650;
+}
+
+.mw-loading-overlay[data-slow="true"] .mw-loading-overlay__slow {
+    display: flex;
+    animation: mw-loading-appear .35s ease-out both;
+}
+
+.mw-loading-overlay__coin-track {
+    position: relative;
+    display: block;
+    width: 42px;
+    height: 30px;
+    perspective: 80px;
+}
+
+.mw-loading-overlay__coin {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    display: grid;
+    width: 25px;
+    height: 25px;
+    place-items: center;
+    border: 2px solid #b77c16;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #ffeaa0, #e6a92e 70%);
+    box-shadow: inset 0 0 0 2px #ffdf79, 0 2px 3px rgb(75 52 5 / 25%);
+    color: #82530a;
+    font-size: .52rem;
+    font-weight: 850;
+    animation: mw-loading-coin-roll .9s ease-in-out infinite;
+    transform-style: preserve-3d;
+}
+
+.mw-loading-overlay__dots {
+    display: inline-block;
+    width: 1.15rem;
+    overflow: hidden;
+    vertical-align: bottom;
+    animation: mw-loading-dots 1.1s steps(4, end) infinite;
+}
+
+body.mw-loading-active {
+    overflow: hidden;
+}
+
+@keyframes mw-loading-orbit {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes mw-loading-coin-roll {
+    0% { transform: translateX(0) rotateY(0); }
+    50% { transform: translateX(17px) rotateY(180deg); }
+    100% { transform: translateX(0) rotateY(360deg); }
+}
+
+@keyframes mw-loading-appear {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mw-loading-dots {
+    0% { width: 0; }
+    100% { width: 1.15rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mw-loading-overlay__orbit,
+    .mw-loading-overlay__coin,
+    .mw-loading-overlay__dots {
+        animation-duration: 2.5s;
+    }
+}

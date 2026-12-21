@@ -47,5 +47,6 @@
             @endfor
         </g>
     </svg>
+    @include('layouts.loading-overlay')
 </body>
 </html>

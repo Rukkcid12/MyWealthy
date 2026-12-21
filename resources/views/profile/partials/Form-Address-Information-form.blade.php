@@ -51,7 +51,7 @@
                         @foreach ($provinces as $prov)
                             <option value="{{ $prov->id }}"
                                 {{ old('address_province', $user->address_province) == $prov->id ? 'selected' : '' }}>
-                                {{ $prov->name }}
+                                {{ $prov->province_name }}
                             </option>
                         @endforeach
                     </select>

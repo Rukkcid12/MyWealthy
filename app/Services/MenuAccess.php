@@ -21,27 +21,49 @@ class MenuAccess
         $groups = DB::table('iam_members as m')->join('iam_groups as g', 'g.id', 'm.group_id')
             ->where('m.user_id', $user->id)->where('g.active', true)->get();
         $this->admin = $groups->contains('administrator', 1);
-        $permissions = DB::table('iam_actions as a')->join('iam_grants as p', 'a.id', 'p.action_id')
-            ->whereIn('p.group_id', $groups->pluck('group_id'))->where('a.active', true)
-            ->get()->groupBy('menu_id');
+        $groupRules = DB::table('iam_grants')
+            ->whereIn('group_id', $groups->pluck('group_id'))
+            ->get()->groupBy('action_id');
+        $userRules = DB::table('iam_user_rules')
+            ->where('user_id', $user->id)
+            ->get()->keyBy('action_id');
+        $actions = DB::table('iam_actions')->get()->groupBy('menu_id');
         foreach (DB::table('iam_menus')->orderBy('position')->orderBy('id')->get() as $menu) {
             $definition = config('iam.menus')[$menu->route] ?? null;
             if (! $definition) {
                 continue;
             }
-            $codes = $permissions->get($menu->id, collect())->pluck('code');
-            if (! $this->admin && (! $menu->active || ! $codes->contains('view'))) {
+            $menuActions = $actions->get($menu->id, collect())->keyBy('code');
+            $view = $menuActions->get('view');
+            if (! $this->admin && (! $menu->active || ! $view || ! $this->permitted($view, $groupRules, $userRules))) {
                 continue;
             }
             $this->menus[$menu->route] = $menu;
             foreach ($definition['routes'] as $action => $routes) {
-                if ($this->admin || $codes->contains($action)) {
+                $rule = $menuActions->get($action);
+                if ($this->admin || ($rule && $this->permitted($rule, $groupRules, $userRules))) {
                     foreach ($routes as $route) {
                         $this->allowed[$route] = true;
                     }
                 }
             }
         }
+    }
+
+    private function permitted(object $action, $groupRules, $userRules): bool
+    {
+        if (! $action->active) {
+            return false;
+        }
+
+        $userEffect = $userRules->get($action->id)?->effect;
+        $groupEffects = $groupRules->get($action->id, collect())->pluck('effect');
+
+        if ($userEffect === 'deny' || $groupEffects->contains('deny')) {
+            return false;
+        }
+
+        return $userEffect === 'allow' || $groupEffects->contains('allow');
     }
 
     public function allows(?string $route): bool

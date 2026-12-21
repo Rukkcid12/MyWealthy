@@ -19,7 +19,7 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
-        $provinces = Province::orderBy('name')->get(['id', 'name']); // ambil daftar provinsi
+        $provinces = Province::orderBy('province_name')->get(['id', 'province_name']);
 
         return view('profile.edit', [
             'user' => $request->user(),

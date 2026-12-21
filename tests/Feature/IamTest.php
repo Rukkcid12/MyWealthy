@@ -137,4 +137,73 @@ class IamTest extends TestCase
         $this->post('/users', $fields)->assertRedirect('/users');
         $this->assertFalse((new MenuAccess(User::where('email', $fields['email'])->sole()))->admin);
     }
+
+    public function test_user_and_group_rules_follow_deny_precedence_and_view_gate(): void
+    {
+        $this->actingAs($this->admin)->get('/users/'.$this->member->id.'/rules')->assertOk()->assertSee('Izin khusus pengguna');
+        $menu = DB::table('iam_menus')->where('route', 'cashbank.index')->value('id');
+        $view = DB::table('iam_actions')->where(['menu_id' => $menu, 'code' => 'view'])->value('id');
+        $create = DB::table('iam_actions')->where(['menu_id' => $menu, 'code' => 'create'])->value('id');
+        $group = DB::table('iam_groups')->insertGetId(['name' => 'Operator']);
+        DB::table('iam_members')->insert(['user_id' => $this->member->id, 'group_id' => $group]);
+        DB::table('iam_grants')->insert([
+            ['group_id' => $group, 'action_id' => $view, 'effect' => 'allow'],
+            ['group_id' => $group, 'action_id' => $create, 'effect' => 'allow'],
+        ]);
+
+        $this->assertTrue((new MenuAccess($this->member))->allows('cashbank.store'));
+        $this->actingAs($this->admin)->put('/users/'.$this->member->id.'/rules', [
+            'rules' => [$view => 'inherit', $create => 'deny'],
+        ])->assertSessionHasNoErrors();
+        $this->assertFalse((new MenuAccess($this->member))->allows('cashbank.store'));
+
+        DB::table('iam_user_rules')->where('user_id', $this->member->id)->delete();
+        DB::table('iam_grants')->where(['group_id' => $group, 'action_id' => $create])->update(['effect' => 'deny']);
+        $this->put('/users/'.$this->member->id.'/rules', [
+            'rules' => [$view => 'inherit', $create => 'allow'],
+        ])->assertSessionHasNoErrors();
+        $this->assertFalse((new MenuAccess($this->member))->allows('cashbank.store'));
+
+        DB::table('iam_grants')->where(['group_id' => $group, 'action_id' => $create])->delete();
+        $this->assertTrue((new MenuAccess($this->member))->allows('cashbank.store'));
+        $this->put('/iam/access/'.$group, ['matrix' => 1, 'rules' => [
+            $view => 'deny', $create => 'inherit',
+        ]])->assertSessionHasNoErrors();
+        $this->assertFalse((new MenuAccess($this->member))->allows('cashbank.index'));
+        $this->assertFalse((new MenuAccess($this->member))->allows('cashbank.store'));
+        $this->actingAs($this->member)->get('/users/'.$this->member->id.'/rules')->assertForbidden();
+    }
+
+    public function test_iam_panels_render_and_scoped_rule_save_keeps_other_menus(): void
+    {
+        $this->actingAs($this->admin);
+        foreach (['/users', '/iam/groups', '/iam/menus', '/iam/access', '/iam/actions'] as $path) {
+            $this->get($path)->assertOk()->assertSee('User Access Management');
+        }
+
+        $group = DB::table('iam_groups')->insertGetId(['name' => 'Reader']);
+        $dashboard = DB::table('iam_menus')->where('route', 'dashboard')->value('id');
+        $cashbank = DB::table('iam_menus')->where('route', 'cashbank.index')->value('id');
+        $dashboardView = DB::table('iam_actions')->where(['menu_id' => $dashboard, 'code' => 'view'])->value('id');
+        $cashbankView = DB::table('iam_actions')->where(['menu_id' => $cashbank, 'code' => 'view'])->value('id');
+        DB::table('iam_grants')->insert(['group_id' => $group, 'action_id' => $dashboardView, 'effect' => 'allow']);
+
+        $this->put('/iam/access/'.$group, ['matrix' => 1, 'menu_id' => $cashbank, 'rules' => [
+            $cashbankView => 'allow',
+        ]])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('iam_grants', ['group_id' => $group, 'action_id' => $dashboardView, 'effect' => 'allow']);
+        $this->assertDatabaseHas('iam_grants', ['group_id' => $group, 'action_id' => $cashbankView, 'effect' => 'allow']);
+
+        DB::table('iam_user_rules')->insert(['user_id' => $this->member->id, 'action_id' => $dashboardView, 'effect' => 'allow']);
+        $this->put('/users/'.$this->member->id.'/rules', ['menu_id' => $cashbank, 'rules' => [
+            $cashbankView => 'deny',
+        ]])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('iam_user_rules', ['user_id' => $this->member->id, 'action_id' => $dashboardView, 'effect' => 'allow']);
+        $this->assertDatabaseHas('iam_user_rules', ['user_id' => $this->member->id, 'action_id' => $cashbankView, 'effect' => 'deny']);
+
+        $this->put('/users/'.$this->member->id.'/rules', ['menu_id' => $cashbank, 'rules' => [
+            $dashboardView => 'allow',
+        ]])->assertSessionHasErrors('rules');
+        $this->get('/iam/access?group='.$group.'&menu='.$cashbank)->assertOk()->assertSee('Menu Tree');
+    }
 }

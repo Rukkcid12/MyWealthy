@@ -1,9 +1,5 @@
 import './bootstrap';
 
-import Alpine from 'alpinejs';
-window.Alpine = Alpine;
-Alpine.start();
-
 // Bind sekali saja
 document.addEventListener('DOMContentLoaded', () => {
   const btn   = document.getElementById('choosePhotoBtn');
@@ -14,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => input.click());
     input.addEventListener('change', () => {
       if (input.files.length > 0) {
+        window.MyWealthyLoading?.show();
         form.submit();
       }
     });
@@ -21,3 +18,4 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 import './shell';
 import './account';
+import './loading';

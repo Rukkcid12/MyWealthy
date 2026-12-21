@@ -236,6 +236,8 @@ Route::middleware(['auth', 'verified', CheckMenu::class])->group(function () {
     Route::get('/users', [IamController::class, 'index'])->name('users.index');
     Route::resource('users', UserController::class)->only(['create','store','edit','update']);
     Route::put('/users/{user}/access', [IamController::class,'membership'])->name('iam.membership');
+    Route::get('/users/{user}/rules', [IamController::class, 'userRules'])->name('iam.user-rules');
+    Route::put('/users/{user}/rules', [IamController::class, 'saveUserRules'])->name('iam.user-rules.update');
     Route::prefix('iam')->name('iam.')->controller(IamController::class)->group(function(){
         foreach(['groups','menus','access','actions'] as $page){
             Route::get($page,'index')->name($page);

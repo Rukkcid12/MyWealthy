@@ -7,6 +7,7 @@
     <title>@yield('title', 'Keuangan') · MyWealthy</title>
 
     @include('layouts.assets')
+    @stack('styles')
 </head>
 
 <body class="mwApp font-sans antialiased">
@@ -38,8 +39,10 @@
         </main>
     </div>
 
+    @include('layouts.loading-overlay')
     @stack('scripts')
     @yield('scripts')
+    @livewireScripts
 </body>
 
 </html>
