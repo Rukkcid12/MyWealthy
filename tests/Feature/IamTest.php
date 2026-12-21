@@ -103,7 +103,16 @@ class IamTest extends TestCase
         $this->put('/iam/menus/'.$menu, ['label' => 'Ringkasan', 'position' => 1])->assertRedirect();
         $this->assertFalse((new MenuAccess($this->member))->allows('dashboard'));
         $this->assertTrue((new MenuAccess($this->admin))->allows('dashboard'));
-        $this->actingAs($this->member)->patch('/profile', ['email' => $this->admin->email])->assertSessionHasErrors('email');
+        $this->actingAs($this->member)->get('/profile')->assertOk()
+            ->assertSee('profile-console')
+            ->assertSee('iam-tabs')
+            ->assertSee('Informasi umum')
+            ->assertSee('mwThemeSelect')
+            ->assertSee('value="default"', false)
+            ->assertSee('value="light"', false)
+            ->assertSee('value="dark"', false)
+            ->assertSee('mywealthy.theme');
+        $this->patch('/profile', ['email' => $this->admin->email])->assertSessionHasErrors('email');
     }
 
     public function test_create_account_with_multiple_groups_and_no_profile_fields(): void

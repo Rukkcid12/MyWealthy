@@ -335,7 +335,7 @@
                 notation: 'compact',
                 maximumFractionDigits: 1
             }).format(v ?? 0);
-            const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+            let isDark = document.documentElement.classList.contains('dark');
             (function() {
                 const labels = @json($pieLabels ?? []);
                 const values = @json($pieValues ?? []);
@@ -608,6 +608,7 @@
                         const a = v > 0 ? 0.15 + (v / maxVal) * 0.85 : 0;
                         const cell = document.createElement('div');
                         cell.className = 'hm-cell';
+                        cell.dataset.value = String(v);
                         cell.title = `Tgl ${item.day}: ${rupiah(v)}`;
                         cell.style.backgroundColor = v > 0 ?
                             `rgba(${base[0]},${base[1]},${base[2]},${a})` : baseEmptyBg;
@@ -699,6 +700,43 @@
                     }
                 });
             })();
+
+            window.addEventListener('mywealthy:theme-changed', event => {
+                isDark = event.detail.dark;
+                const textColor = isDark ? 'rgb(229,231,235)' : 'rgb(55,65,81)';
+                const gridColor = isDark ? 'rgba(107,114,128,.2)' : 'rgba(209,213,219,.5)';
+
+                document.querySelectorAll('canvas').forEach(canvas => {
+                    const chart = Chart.getChart(canvas);
+                    if (!chart) return;
+
+                    if (chart.config.type === 'doughnut') {
+                        chart.data.datasets.forEach(dataset => {
+                            dataset.borderColor = isDark ? '#1f2937' : '#fff';
+                        });
+                    }
+
+                    const legendLabels = chart.options.plugins?.legend?.labels;
+                    if (legendLabels) legendLabels.color = textColor;
+
+                    Object.values(chart.options.scales || {}).forEach(scale => {
+                        if (scale.ticks) scale.ticks.color = textColor;
+                        if (scale.grid && scale.grid.display !== false) scale.grid.color = gridColor;
+                    });
+
+                    chart.update('none');
+                });
+
+                document.querySelectorAll('#heatmapGrid .hm-header').forEach(header => {
+                    header.style.color = isDark ? '#9ca3af' : '#6b7280';
+                });
+                document.querySelectorAll('#heatmapGrid .hm-cell').forEach(cell => {
+                    if (Number(cell.dataset.value) === 0) {
+                        cell.style.backgroundColor = isDark ? 'rgba(55,65,81,.4)' : 'rgba(243,244,246,1)';
+                        cell.style.color = isDark ? '#d1d5db' : '#374151';
+                    }
+                });
+            });
         });
     </script>
 @endpush

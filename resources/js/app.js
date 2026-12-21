@@ -1,4 +1,5 @@
 import './bootstrap';
+import './theme';
 
 // Bind sekali saja
 document.addEventListener('DOMContentLoaded', () => {

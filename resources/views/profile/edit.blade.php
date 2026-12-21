@@ -1,146 +1,123 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Profile') }}
-        </h2>
-    </x-slot>
+@extends('layouts.app')
 
-    <div class="py-10 bg-gray-100 dark:bg-gray-900">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+@section('title', 'Profile')
 
-            {{-- Top avatar (freeze/preview) --}}
-            <div class="flex items-center gap-4 mb-6">
-                @if (Auth::user()->photo)
-                    <img src="{{ asset('storage/' . Auth::user()->photo) . '?v=' . optional(Auth::user()->updated_at)->timestamp }}"
-                        alt="Foto Profil"
-                        class="w-24 h-24 md:w-32 md:h-32 rounded-full object-cover border border-gray-600 shadow" />
-                @else
-                    <div
-                        class="w-24 h-24 md:w-32 md:h-32 rounded-full bg-gray-500 flex items-center justify-center text-white text-3xl">
-                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
-                    </div>
-                @endif
-
-                {{-- Baris email + tombol ganti foto (kanan) --}}
-                <div class="text-center sm:text-left">
-                    {{-- Nama tetap besar --}}
-                    <h2 class="text-xl font-bold text-gray-100">
-                        {{ $user->name }}
-                    </h2>
-
-                    {{-- Email + tombol ganti foto di kanan --}}
-                    <div class="mt-1 flex items-center gap-3 text-sm text-gray-400">
-                        <span>{{ $user->email }}</span>
-
-                        {{-- Form upload foto --}}
-                        <form id="quickPhotoForm" method="post" action="{{ route('profile.update') }}"
-                            enctype="multipart/form-data" class="inline">
-                            @csrf
-                            @method('patch')
-
-                            <input id="quickPhotoInput" type="file" name="photo"
-                                accept="image/png,image/jpeg,image/jpg,image/webp" class="hidden">
-
-                            <button type="button" id="choosePhotoBtn"
-                                class="px-3 py-1 rounded-md text-xs font-medium
-                                        bg-indigo-600 text-white hover:bg-indigo-700
-                                        focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                Ganti Foto
-                            </button>
-                        </form>
-                    </div>
-                </div>
+@section('content')
+    <div id="iam" class="iam-console profile-console">
+        <div class="iam-heading">
+            <div>
+                <div class="iam-title"><i class="bi bi-person-circle"></i> MYWEALTHY</div>
+                <h1>Profile</h1>
+                <p>Kelola informasi, alamat, dan keamanan akun Anda.</p>
             </div>
-
-            {{-- Tabs (pure CSS, radio) --}}
-            <div class="border-b border-gray-200 dark:border-gray-700">
-                <div class="px-4 sm:px-6 lg:px-8">
-                    <div id="profileTabs"
-                        class="flex items-center gap-2 overflow-x-auto no-scrollbar
-                        bg-gray-800/40 border border-gray-700 rounded-xl p-1
-                        max-w-5xl mx-auto">
-                        <button type="button" data-tab="general"
-                            class="tab-btn px-3 py-2 rounded-md text-sm font-medium
-                        bg-indigo-600 text-white whitespace-nowrap">Informasi
-                            Umum</button>
-                        <button type="button" data-tab="address"
-                            class="tab-btn px-3 py-2 rounded-md text-sm font-medium
-                        text-gray-300 hover:bg-gray-700 whitespace-nowrap">Alamat</button>
-                        <button type="button" data-tab="security"
-                            class="tab-btn px-3 py-2 rounded-md text-sm font-medium
-                        text-gray-300 hover:bg-gray-700 whitespace-nowrap">Update
-                            Password</button>
-                        <button type="button" data-tab="danger"
-                            class="tab-btn px-3 py-2 rounded-md text-sm font-medium
-                        text-red-400 hover:bg-gray-700 whitespace-nowrap">Delete
-                            Account</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="p-6 bg-gray-800 rounded-lg mt-6">
-                <div class="p-6" id="profilePanels">
-                    <div id="panel-general">
-                        @include('profile.partials.Form-General-Information-form')
-                    </div>
-
-                    <div id="panel-address" class="hidden">
-                        @include('profile.partials.Form-Address-Information-form')
-                    </div>
-
-                    <div id="panel-security" class="hidden">
-                        @include('profile.partials.update-password-form')
-                    </div>
-
-                    <div id="panel-danger" class="hidden">
-                        @unless(request()->attributes->get('menuAccess')->admin)
-                            @include('profile.partials.delete-user-form')
-                        @else
-                            <p>Akun administrator tidak dapat dihapus dari profil.</p>
-                        @endunless
-                    </div>
-                </div>
-            </div>
+            <span class="iam-heading-icon"><i class="bi bi-person-badge"></i></span>
         </div>
 
-        <script>
-            document.addEventListener('DOMContentLoaded', () => {
-                const tabs = document.querySelectorAll('#profileTabs .tab-btn');
-                const panels = {
-                    general: document.getElementById('panel-general'),
-                    address: document.getElementById('panel-address'),
-                    security: document.getElementById('panel-security'),
-                    danger: document.getElementById('panel-danger'),
-                };
+        <section class="iam-card profile-summary">
+            <div class="iam-card-head">
+                <div class="profile-identity">
+                    @if ($user->photo)
+                        <img src="{{ asset('storage/' . $user->photo) . '?v=' . optional($user->updated_at)->timestamp }}"
+                            alt="Foto profil {{ $user->name }}" class="profile-avatar">
+                    @else
+                        <span class="profile-avatar profile-avatar--placeholder" aria-hidden="true">
+                            {{ strtoupper(substr($user->name, 0, 1)) }}
+                        </span>
+                    @endif
+                    <div>
+                        <small>AKUN SAYA</small>
+                        <h2>{{ $user->name }}</h2>
+                        <p>{{ $user->email }}</p>
+                    </div>
+                </div>
 
-                function activate(name) {
-                    // tampilkan panel
-                    Object.values(panels).forEach(p => p.classList.add('hidden'));
-                    panels[name].classList.remove('hidden');
+                <form id="quickPhotoForm" method="post" action="{{ route('profile.update') }}"
+                    enctype="multipart/form-data" class="profile-photo-form">
+                    @csrf
+                    @method('patch')
+                    <input id="quickPhotoInput" type="file" name="photo"
+                        accept="image/png,image/jpeg,image/jpg,image/webp" class="hidden">
+                    <button type="button" id="choosePhotoBtn" class="primary">
+                        <i class="bi bi-camera"></i> Ganti foto
+                    </button>
+                </form>
+            </div>
+        </section>
 
-                    // style tombol aktif
-                    tabs.forEach(btn => {
-                        const active = btn.dataset.tab === name;
-                        btn.classList.toggle('bg-indigo-600', active);
-                        btn.classList.toggle('text-white', active);
-                        btn.classList.toggle('text-gray-300', !active && btn.dataset.tab !== 'danger');
-                        btn.classList.toggle('text-red-400', !active && btn.dataset.tab === 'danger');
-                    });
-                }
+        <nav class="iam-tabs profile-tabs" aria-label="Pengaturan profil">
+            <a id="profile-tab-general" href="#panel-general" data-tab="general" role="tab" aria-controls="panel-general"
+                aria-selected="true" aria-current="page"><i class="bi bi-person"></i> Informasi umum</a>
+            <a id="profile-tab-address" href="#panel-address" data-tab="address" role="tab" aria-controls="panel-address"
+                aria-selected="false"><i class="bi bi-geo-alt"></i> Alamat</a>
+            <a id="profile-tab-security" href="#panel-security" data-tab="security" role="tab" aria-controls="panel-security"
+                aria-selected="false"><i class="bi bi-shield-lock"></i> Keamanan</a>
+            <a id="profile-tab-danger" href="#panel-danger" data-tab="danger" role="tab" aria-controls="panel-danger"
+                aria-selected="false"><i class="bi bi-person-x"></i> Hapus akun</a>
+        </nav>
 
-                tabs.forEach(btn => btn.addEventListener('click', () => activate(btn.dataset.tab)));
-                activate('general'); // default tab
-            });
-        </script>
-        <style>
-            .no-scrollbar {
-                scrollbar-width: none;
-                -ms-overflow-style: none;
+        @if (session('status') === 'profile-updated')
+            <div class="iam-message" role="status"><i class="bi bi-check-circle-fill"></i>Profil berhasil diperbarui.</div>
+        @endif
+        @if ($errors->any())
+            <div class="iam-message error" role="alert"><i class="bi bi-exclamation-circle-fill"></i>{{ $errors->first() }}</div>
+        @endif
+
+        <div id="profilePanels" class="profile-panels">
+            <div id="panel-general" role="tabpanel" aria-labelledby="profile-tab-general">
+                @include('profile.partials.Form-General-Information-form')
+            </div>
+
+            <div id="panel-address" role="tabpanel" aria-labelledby="profile-tab-address" hidden>
+                @include('profile.partials.Form-Address-Information-form')
+            </div>
+
+            <div id="panel-security" role="tabpanel" aria-labelledby="profile-tab-security" hidden>
+                @include('profile.partials.update-password-form')
+            </div>
+
+            <div id="panel-danger" role="tabpanel" aria-labelledby="profile-tab-danger" hidden>
+                @unless (request()->attributes->get('menuAccess')->admin)
+                    @include('profile.partials.delete-user-form')
+                @else
+                    <section class="iam-card">
+                        <div class="iam-card-body">Akun administrator tidak dapat dihapus dari profil.</div>
+                    </section>
+                @endunless
+            </div>
+        </div>
+    </div>
+@endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabs = document.querySelectorAll('.profile-tabs [data-tab]');
+            const panels = {
+                general: document.getElementById('panel-general'),
+                address: document.getElementById('panel-address'),
+                security: document.getElementById('panel-security'),
+                danger: document.getElementById('panel-danger'),
+            };
+
+            function activate(name) {
+                Object.entries(panels).forEach(([key, panel]) => {
+                    panel.hidden = key !== name;
+                });
+
+                tabs.forEach(tab => {
+                    const active = tab.dataset.tab === name;
+                    tab.setAttribute('aria-selected', String(active));
+                    if (active) tab.setAttribute('aria-current', 'page');
+                    else tab.removeAttribute('aria-current');
+                });
             }
 
-            .no-scrollbar::-webkit-scrollbar {
-                display: none;
-            }
-        </style>
+            tabs.forEach(tab => tab.addEventListener('click', event => {
+                event.preventDefault();
+                activate(tab.dataset.tab);
+            }));
 
-</x-app-layout>
+            activate('general');
+        });
+    </script>
+@endpush

@@ -39,5 +39,10 @@ $groups = $access->navigation($groups);
 <div id="mwBar">
 <button id="mwToggle" aria-label="Buka atau tutup navigasi" aria-controls="mwSide"><i class="bi bi-layout-sidebar"></i></button>
 <span>Keuangan keluarga</span>
+<select id="mwThemeSelect" class="mwThemeSelect" aria-label="Tema tampilan" title="Tema tampilan">
+    <option value="default">Default</option>
+    <option value="light">Light</option>
+    <option value="dark">Night</option>
+</select>
 <a href="{{ route('profile.edit') }}"><b>{{ mb_strtoupper(mb_substr(auth()->user()->name,0,1)) }}</b>{{ auth()->user()->name }}<i class="bi bi-chevron-right"></i></a>
 </div>
