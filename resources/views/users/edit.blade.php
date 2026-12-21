@@ -11,19 +11,20 @@
 
                 <form action="{{ route('users.update', $user->id) }}" method="POST">
                     @csrf
+                    @if($errors->any())
+                        <div role="alert" class="mb-4 text-red-600">{{ $errors->first() }}</div>
+                    @endif
                     @method('PUT') <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nama
                                 Lengkap</label>
-                            <input type="text" name="name" value="{{ old('name', $user->name) }}"
-                                class="w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:text-white"
-                                required>
+                            <input type="text" name="name" required value="{{ old('name', $user->name) }}"
+                                class="w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:text-white">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
-                            <input type="email" name="email" value="{{ old('email', $user->email) }}"
-                                class="w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:text-white"
-                                required>
+                            <input type="email" name="email" required value="{{ old('email', $user->email) }}"
+                                class="w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:text-white">
                         </div>
                     </div>
 
@@ -39,14 +40,14 @@
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tanggal
                                 Lahir</label>
                             <input type="date" name="born_date" value="{{ old('born_date', $user->born_date) }}"
-                                class="w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:text-white"
-                                required>
+                                class="w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:text-white">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Jenis
                                 Kelamin</label>
                             <select name="gender"
                                 class="w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:text-white">
+                                <option value="">Belum diisi</option>
                                 <option value="Laki-laki"
                                     {{ old('gender', $user->gender) == 'Laki-laki' ? 'selected' : '' }}>Laki-laki
                                 </option>

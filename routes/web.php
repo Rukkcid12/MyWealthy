@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Cache;
 
 // Controllers
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\IamController;
+use App\Http\Middleware\CheckMenu;
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
@@ -50,7 +52,7 @@ Route::get('/', function () {
     return Auth::check() ? to_route('dashboard') : view('auth.login');
 })->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', CheckMenu::class])->group(function () {
 
     /*
     |-------------------------
@@ -231,7 +233,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     | User
     |-------------------------
     */
-    Route::resource('users', UserController::class);
+    Route::get('/users', [IamController::class, 'index'])->name('users.index');
+    Route::resource('users', UserController::class)->only(['create','store','edit','update']);
+    Route::put('/users/{user}/access', [IamController::class,'membership'])->name('iam.membership');
+    Route::prefix('iam')->name('iam.')->controller(IamController::class)->group(function(){
+        foreach(['groups','menus','access','actions'] as $page){
+            Route::get($page,'index')->name($page);
+        }
+        Route::post('groups/{id?}','group')->whereNumber('id')->name('groups.save');
+        Route::put('menus/{id}','catalog')->whereNumber('id')->name('menus.update');
+        Route::put('actions/{id}','catalog')->whereNumber('id')->name('actions.update');
+        Route::put('access/{id}','grants')->whereNumber('id')->name('access.update');
+    });
 
     // Route API Wilayah (Untuk Dropdown)
     Route::get('/get-regencies/{province_id}', [UserController::class, 'getRegencies']);

@@ -1,0 +1,43 @@
+@php
+$groups = [
+ 'Utama'=>[
+ ['grid','Dashboard','dashboard'],['wallet2','Kas & Bank','cashbank.index'],['pie-chart','Anggaran','anggaran.index']],
+ 'Transaksi'=>[
+ ['arrow-down-left-circle','Pemasukan','pemasukan.transaksi.index'],['arrow-up-right-circle','Pengeluaran','pengeluaran.transaksi.index'],['arrow-left-right','Pindah Dana','pindah-dana.create'],['gift','Hadiah','gifts.index']],
+ 'Pengelolaan'=>[
+ ['journal-text','Utang & Piutang',[
+ 'Utang'=>'hp.payables.index','Piutang'=>'hp.receivables.index','Pembayaran'=>'payment.index','Penerimaan'=>'cash-receipts.index']],
+ ['bar-chart-line','Laporan',['Pemasukan'=>'reports.incomes','Pengeluaran'=>'reports.expenses','Mutasi akun'=>'reports.account-mutation']],
+ ['database','Data Master',['Saldo awal'=>'saldo.awal.index','Penyesuaian saldo'=>'saldo.penyesuaian.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index','Kreditur'=>'creditur.index','Debitur'=>'debitur.index','Kontak hadiah'=>'gift-people.index']]]
+];
+$access = request()->attributes->get('menuAccess') ?? new App\Services\MenuAccess(auth()->user());
+$groups = $access->navigation($groups);
+@endphp
+<div id="mwShade" hidden></div>
+<aside id="mwSide" aria-label="Navigasi utama">
+<a href="{{ route('dashboard') }}" class="mwBrand" aria-label="MyWealthy">@include('layouts.mark')MyWealthy</a>
+<nav>
+@foreach($groups as $group=>$items)
+<p>{{ $group }}</p>
+@foreach($items as [$icon,$label,$dest])
+@if(is_array($dest))
+<details @if(request()->routeIs(...array_keys($dest))) open @endif>
+<summary aria-label="{{ $label }}" title="{{ $label }}"><i class="bi bi-{{ $icon }}"></i>{{ $label }}<i class="bi bi-chevron-down"></i></summary>
+@foreach($dest as $target=>$name)
+<a href="{{ route($target) }}" @if(request()->routeIs($target)) aria-current="page" @endif>{{ $name }}</a>
+@endforeach
+</details>
+@else
+<a aria-label="{{ $label }}" title="{{ $label }}" href="{{ route($dest) }}" @if(request()->routeIs($dest)) aria-current="page" @endif><i class="bi bi-{{ $icon }}"></i>{{ $label }}</a>
+@endif
+@endforeach
+@endforeach
+</nav>
+<form method="POST" action="{{ route('logout') }}">@csrf
+<button aria-label="Keluar" title="Keluar"><i class="bi bi-box-arrow-right"></i>Keluar</button></form>
+</aside>
+<div id="mwBar">
+<button id="mwToggle" aria-label="Buka atau tutup navigasi" aria-controls="mwSide"><i class="bi bi-layout-sidebar"></i></button>
+<span>Keuangan keluarga</span>
+<a href="{{ route('profile.edit') }}"><b>{{ mb_strtoupper(mb_substr(auth()->user()->name,0,1)) }}</b>{{ auth()->user()->name }}<i class="bi bi-chevron-right"></i></a>
+</div>

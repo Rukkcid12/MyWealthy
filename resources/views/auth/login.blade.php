@@ -1,159 +1,51 @@
-{{-- resources/views/auth/login.blade.php --}}
-<x-guest-layout>
-    {{-- Judul --}}
-    <div class="mb-6 text-center">
-        <h1 class="text-xl font-bold text-gray-900 dark:text-white">Halo, selamat datang kembali 👋</h1>
-        <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">
-            Masuk untuk mengakses dashboard & catatan keuanganmu.
-        </p>
-    </div>
-
-    {{-- Error / status --}}
-    @if ($errors->any())
-        <div class="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-red-300" aria-live="polite">
-            <p class="font-semibold text-red-200">Ups, belum bisa masuk.</p>
-            <ul class="mt-2 ms-5 list-disc text-sm">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    @if (session('status'))
-        <div class="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-emerald-200">
-            {{ session('status') }}
-        </div>
-    @endif
-
-    <form id="loginForm" method="POST" action="{{ route('login') }}" class="space-y-5">
-        @csrf
-
-        {{-- Email --}}
-        <div>
-            <x-input-label for="email" :value="__('Surel')" />
-            <div class="relative mt-1">
-                {{-- ikon kiri --}}
-                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center ps-3">
-                    {{-- mail icon --}}
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" viewBox="0 0 20 20"
-                        fill="currentColor">
-                        <path
-                            d="M2.94 6.34A2 2 0 0 1 4.86 5h10.28a2 2 0 0 1 1.92 1.34l-7.06 4.12a1 1 0 0 1-1 0L2.94 6.34Z" />
-                        <path
-                            d="M18 8.12v5.88A2 2 0 0 1 16 16H4a2 2 0 0 1-2-2V8.12l6.47 3.78a3 3 0 0 0 3.06 0L18 8.12Z" />
-                    </svg>
-                </span>
-                <x-text-input id="email" class="block w-full ps-10" type="email" name="email" :value="old('email')"
-                    placeholder="nama@domain.com" required autofocus autocomplete="username" autocapitalize="off"
-                    spellcheck="false" />
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Masuk · MyWealthy</title>
+    @include('layouts.assets')
+</head>
+<body class="mwLogin">
+    <main>
+        <header>@include('layouts.mark') MyWealthy</header>
+        <h1>Selamat datang kembali</h1>
+        <p>Masuk untuk melihat keuangan keluarga Anda.</p>
+        @if ($errors->any())
+            <div role="alert">{{ $errors->first() === trans('auth.failed') ? 'Email atau kata sandi tidak cocok. Coba lagi.' : $errors->first() }}</div>
+        @endif
+        @if (session('status'))
+            <p role="status">{{ session('status') }}</p>
+        @endif
+        <form id="loginForm" method="POST" action="{{ route('login', [], false) }}">
+            @csrf
+            <label for="email">Email</label>
+            <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="username" placeholder="nama@email.com" required>
+            <label for="password">Kata sandi</label>
+            <div class="relative">
+                <input id="password" type="password" name="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+                <button type="button" id="showPassword" aria-label="Tampilkan kata sandi" aria-pressed="false"><i class="bi bi-eye"></i></button>
             </div>
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
-        </div>
-
-        {{-- Password --}}
-        <div>
-            <x-input-label for="password" :value="__('Kata Sandi')" />
-            <div class="relative mt-1">
-                {{-- ikon kiri --}}
-                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center ps-3">
-                    {{-- lock icon --}}
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" viewBox="0 0 24 24"
-                        fill="currentColor">
-                        <path fill-rule="evenodd"
-                            d="M7 9V7a5 5 0 1 1 10 0v2h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1Zm2-2a3 3 0 0 1 6 0v2H9V7Z"
-                            clip-rule="evenodd" />
-                    </svg>
-                </span>
-
-                {{-- tombol show/hide kanan --}}
-                <button type="button" id="togglePassword"
-                    class="absolute inset-y-0 right-0 me-2 my-1 rounded-md px-3 text-xs font-medium text-gray-500 hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    Tampilkan
-                </button>
-
-                <x-text-input id="password" class="block w-full ps-10 pe-20" type="password" name="password"
-                    placeholder="••••••••" required autocomplete="current-password" />
+            <div class="options">
+                <label><input name="remember" type="checkbox" @checked(old('remember'))> Ingat saya</label>
+                @if (Route::has('password.request'))
+                    <a href="{{ route('password.request', [], false) }}">Lupa kata sandi?</a>
+                @endif
             </div>
-
-            {{-- Caps Lock hint --}}
-            <p id="capsHint" class="mt-2 hidden text-xs text-amber-400">Caps Lock aktif — periksa huruf besar/kecil.
-            </p>
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
-        </div>
-
-        {{-- Remember me --}}
-        <div class="mt-2">
-            <label for="remember_me" class="inline-flex select-none items-center gap-2">
-                <input id="remember_me" type="checkbox"
-                    class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
-                <span class="text-sm text-gray-600 dark:text-gray-300">Ingat saya di perangkat ini</span>
-            </label>
-        </div>
-
-        {{-- Footer actions --}}
-        <div class="mt-4 flex items-center justify-between">
-            @if (Route::has('password.request'))
-                <a class="underline text-sm text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
-                    href="{{ route('password.request') }}">
-                    Lupa password?
-                </a>
-            @endif
-
-            <div class="flex items-center gap-2">
-                {{--<a href="{{ route('register') }}"
-                    class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold
-                          text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    DAFTAR
-                </a>--}}
-
-                <button id="loginBtn" type="submit"
-                    class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white
-                               hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60">
-                    MASUK
-                </button>
-            </div>
-        </div>
-
-        {{-- Catatan kecil --}}
-        <p class="text-xs text-gray-500 dark:text-gray-400">
-            Dengan masuk, Anda menyetujui kebijakan privasi & ketentuan penggunaan.
-        </p>
-    </form>
-
-    {{-- Interaksi kecil: toggle password, caps lock, loading --}}
-    <script>
-        (function() {
-            const pwd = document.getElementById('password');
-            const btn = document.getElementById('togglePassword');
-            const hint = document.getElementById('capsHint');
-            const form = document.getElementById('loginForm');
-            const loginBtn = document.getElementById('loginBtn');
-
-            // Toggle show/hide
-            btn?.addEventListener('click', () => {
-                const showing = pwd.type === 'text';
-                pwd.type = showing ? 'password' : 'text';
-                btn.textContent = showing ? 'Tampilkan' : 'Sembunyikan';
-                pwd.focus();
-            });
-
-            // Caps Lock hint
-            const updateCaps = (e) => {
-                if (!e.getModifierState) return;
-                const on = e.getModifierState('CapsLock');
-                hint.classList.toggle('hidden', !on);
-            };
-            ['keyup', 'keydown'].forEach(ev => pwd.addEventListener(ev, updateCaps));
-
-            // Loading state saat submit
-            form?.addEventListener('submit', () => {
-                loginBtn.disabled = true;
-                const original = loginBtn.textContent;
-                loginBtn.dataset.original = original;
-                loginBtn.textContent = 'Memproses…';
-            });
-        })();
-    </script>
-</x-guest-layout>
+            <button type="submit">Masuk</button>
+        </form>
+    </main>
+    <svg class="hills" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="#9ed4bc" opacity=".26" d="M0 12C320 61 310 273 780 284S1160 142 1440 84V320H0Z"/>
+        <path fill="#58ac98" opacity=".35" d="M0 148C300 37 405 304 756 311S1189 161 1440 47V320H0Z"/>
+        <path fill="#20796e" d="M0 102C202 96 399 330 790 320S1224 182 1440 152V320H0Z"/>
+        <path fill="#114c4e" d="M0 221Q147 135 382 270T1010 267Q1300 143 1440 226V320H0Z"/>
+        <g stroke="#d0ffeb" stroke-width="1" fill="none" opacity=".38">
+            @for ($i=0; $i<38; $i++)
+                <path d="M0 {{110+6*$i}} C230 {{116+3*$i}} 332 {{338+4*$i}} 794 {{328+4*$i}} S1210 {{189+2*$i}} 1440 {{161+7*$i}}"/>
+            @endfor
+        </g>
+    </svg>
+</body>
+</html>
