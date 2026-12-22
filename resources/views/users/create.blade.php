@@ -3,8 +3,8 @@
 @section('content')
 <div id="iam" class="newAccount">
     <a href="{{ route('users.index') }}"><i class="mw-icon icon-arrow-left"></i> Daftar akun</a>
-    <h1>Tambah akun</h1>
-    <p>Buat akses MyWealthy untuk anggota keluarga.</p>
+    <h1>Tambah akun · Langkah 1</h1>
+    <p>Daftarkan pengguna lebih dulu. Setelah tersimpan, lanjutkan ke Master Bank dan tetapkan akun ini sebagai pemilik.</p>
     @if($errors->any())
         <div role="alert">{{ $errors->first() }} Masukkan kembali kata sandi sebelum menyimpan.</div>
     @endif

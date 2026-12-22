@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Carbon\Carbon;
+use App\Support\BankLedger;
 
 class AccountMutationController extends Controller
 {
@@ -62,6 +63,11 @@ class AccountMutationController extends Controller
 
     private function computeOpeningBalance(int $accountId, string $dayBefore): float
     {
+        if (BankLedger::available()) {
+            return round((float) DB::table('bank_tran')->where('opening_balance_id', $accountId)
+                ->whereDate('transaction_date', '<=', $dayBefore)->sum('nominal'), 2);
+        }
+
         $opening = 0.0;
 
         // 1) Opening balance
@@ -217,6 +223,30 @@ class AccountMutationController extends Controller
 
     private function fetchRangeMutations(int $accountId, string $startDate, string $endDate)
     {
+        if (BankLedger::available()) {
+            $labels = [
+                'SA' => 'Saldo Awal', 'PT' => 'Penyesuaian Tambah', 'PK' => 'Penyesuaian Kurang',
+                'TM' => 'Transaksi Masuk', 'TK' => 'Transaksi Keluar',
+                'PD' => 'Pindah Dana', 'TF' => 'Transfer Beda Pemilik',
+                'HM' => 'Hutang Masuk', 'PG' => 'Piutang Keluar',
+                'HK' => 'Pembayaran Hutang', 'PM' => 'Pembayaran Piutang',
+            ];
+            return DB::table('bank_tran')->where('opening_balance_id', $accountId)
+                ->whereBetween('transaction_date', [$startDate, $endDate])
+                ->orderBy('transaction_date')->orderBy('id')->get()
+                ->map(function ($row) use ($labels) {
+                    $nominal = (float) $row->nominal;
+                    return [
+                        'date' => $row->transaction_date,
+                        'type' => $labels[$row->transaction_type] ?? $row->transaction_type,
+                        'ref' => strtoupper($row->source_table).'#'.$row->source_id.($row->leg === 'main' ? '' : '-'.$row->leg),
+                        'desc' => $row->description ?: '-',
+                        'debit' => max(0, $nominal),
+                        'credit' => max(0, -$nominal),
+                    ];
+                });
+        }
+
         $rows = collect();
 
         // Opening Balance sebagai mutasi jika tanggalnya di range
@@ -504,6 +534,7 @@ class AccountMutationController extends Controller
 
         $accounts  = $this->listAccounts();
         $accountId = (int) ($request->query('account_id') ?: optional($accounts->first())->id);
+        if ($accountId && ! $accounts->contains('id', $accountId)) abort(403);
 
         $today     = now()->timezone(config('app.timezone', 'Asia/Jakarta'));
         $startDate = $request->query('start_date', $today->copy()->startOfMonth()->toDateString());

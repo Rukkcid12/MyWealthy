@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use App\Support\CurrentAmount;
+use App\Support\DataGrid;
 
 class FundTransferController extends Controller
 {
@@ -29,6 +30,7 @@ class FundTransferController extends Controller
 
             return (object) [
                 'id' => $a->id,
+                'name' => $a->name,
                 'dropdown_label' => $ownerTag . $prefixLegal . $a->name .
                     ' (Saldo: ' . number_format((float) $a->current_amount, 2, ',', '.') . ')',
             ];
@@ -38,19 +40,52 @@ class FundTransferController extends Controller
         // Tujuan pakai list yang sama
         $destinationAccounts = $sourceAccounts;
 
-        // Riwayat transfer untuk tabel bawah (opsional)
-        $history = FundTransfer::query()
-            ->with([
-                'fromAccount:id,bank_id,name',
-                'toAccount:id,bank_id,name',
-            ])
-            ->orderByDesc('transaction_date')
-            ->orderByDesc('id')
-            ->paginate(10);
+        $history = DataGrid::paginate(
+            FundTransfer::query()->with(['fromAccount:id,name', 'toAccount:id,name']),
+            $request,
+            ['description', 'fromAccount.name', 'toAccount.name'],
+            [
+                'from_account' => fn ($query, $value) => ctype_digit($value) ? $query->where('from_opening_balance_id', $value) : null,
+                'to_account' => fn ($query, $value) => ctype_digit($value) ? $query->where('to_opening_balance_id', $value) : null,
+                'date_from' => fn ($query, $value) => $this->validDate($value) ? $query->whereDate('transaction_date', '>=', $value) : null,
+                'date_to' => fn ($query, $value) => $this->validDate($value) ? $query->whereDate('transaction_date', '<=', $value) : null,
+            ],
+            [
+                'newest' => fn ($query) => $query->orderByDesc('transaction_date')->orderByDesc('id'),
+                'oldest' => fn ($query) => $query->orderBy('transaction_date')->orderBy('id'),
+                'amount_high' => fn ($query) => $query->orderByDesc('amount')->orderByDesc('id'),
+                'amount_low' => fn ($query) => $query->orderBy('amount')->orderByDesc('id'),
+            ],
+            'newest',
+            gridColumns: [
+                'date' => ['field' => 'transaction_date', 'type' => 'date'],
+                'from_account' => ['field' => 'fromAccount.name', 'type' => 'text'],
+                'to_account' => ['field' => 'toAccount.name', 'type' => 'text'],
+                'amount' => ['field' => 'amount', 'type' => 'number'],
+                'description' => ['field' => 'description', 'type' => 'text'],
+            ],
+        );
 
         // KIRIM variabel persis seperti yang blade pakai
         $fundTransfer = null;
         return view('pindah-dana.create', compact('sourceAccounts', 'destinationAccounts', 'history', 'fundTransfer'));
+    }
+
+    public function index(Request $request)
+    {
+        return redirect()->route('pindah-dana.create', array_merge($request->query(), ['tab' => 'history']));
+    }
+
+    public function history(Request $request)
+    {
+        return $this->index($request);
+    }
+
+    private function validDate(string $value): bool
+    {
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value;
     }
 
     /**
@@ -80,7 +115,7 @@ class FundTransferController extends Controller
             $validated['to_opening_balance_id'],
         ]);
 
-        return redirect()->route('pindah-dana.create')
+        return redirect()->route('pindah-dana.create', ['tab' => 'history'])
             ->with('status', 'Pindah dana berhasil dicatat.');
     }
 
@@ -123,6 +158,7 @@ class FundTransferController extends Controller
         ]);
 
         $ft = FundTransfer::findOrFail($id);
+        $oldAccountIds = [$ft->from_opening_balance_id, $ft->to_opening_balance_id];
 
         DB::transaction(function () use ($ft, $validated) {
             $ft->update([
@@ -134,10 +170,10 @@ class FundTransferController extends Controller
             ]);
         });
 
-        // Recalc accounts involved
-        CurrentAmount::syncMany([$validated['from_opening_balance_id'], $validated['to_opening_balance_id']]);
+        // Perubahan akun memengaruhi akun lama dan akun baru.
+        CurrentAmount::syncMany([...$oldAccountIds, $validated['from_opening_balance_id'], $validated['to_opening_balance_id']]);
 
-        return redirect()->route('pindah-dana.create')->with('status', 'Perubahan transfer tersimpan.');
+        return redirect()->route('pindah-dana.create', ['tab' => 'history'])->with('status', 'Perubahan transfer tersimpan.');
     }
 
     public function destroy($id)

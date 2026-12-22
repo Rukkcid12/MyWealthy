@@ -93,9 +93,12 @@
                         </button>
                         <div x-cloak x-show="openMaster" @click.outside="openMaster=false" x-transition
                             class="absolute z-[1100] mt-2 w-64 rounded-xl bg-gray-800 ring-1 ring-black/10 shadow-lg overflow-hidden">
+                            <a href="{{ route('users.index') }}"
+                                class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('users.*') ? 'bg-gray-700' : '' }}">
+                                Akun Pengguna</a>
                             <a href="{{ route('cashbank.index') }}"
                                 class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('cashbank.*') ? 'bg-gray-700' : '' }}">
-                                Bank </a>
+                                Master Bank</a>
                             <a href="{{ route('debitur.index') }}"
                                 class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('debitur.*') ? 'bg-gray-700' : '' }}">
                                 Debitur </a>
@@ -110,9 +113,6 @@
                                 class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('pengeluaran.jenis.*') ? 'bg-gray-700' : '' }}">Jenis
                                 Pengeluaran</a>
                             <div class="border-t border-gray-700/50 my-1"></div>
-                            <a href="{{ route('users.index') }}"
-                                class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('users.*') ? 'bg-gray-700' : '' }}">
-                                Akun Pengguna</a>
                         </div>
                     </div>
 
@@ -302,12 +302,12 @@
                     </svg>
                 </button>
                 <div x-cloak x-show="mMaster" x-transition class="ps-4 mt-1 space-y-1">
-                    <x-responsive-nav-link :href="route('cashbank.index')" :active="request()->routeIs('cashbank.*')" @click="open=false">Master Cash Bank</x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" @click="open=false">Akun Pengguna</x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('cashbank.index')" :active="request()->routeIs('cashbank.*')" @click="open=false">Master Bank</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('debitur.index')" :active="request()->routeIs('debitur.*')" @click="open=false">Debitur</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('creditur.index')" :active="request()->routeIs('creditur.*')" @click="open=false">Kreditur</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('pemasukan.jenis.index')" :active="request()->routeIs('pemasukan.jenis.*')" @click="open=false">Jenis Pemasukan</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('pengeluaran.jenis.index')" :active="request()->routeIs('pengeluaran.jenis.*')" @click="open=false">Jenis Pengeluaran</x-responsive-nav-link>
-                    <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" @click="open=false">Akun Pengguna</x-responsive-nav-link>
                 </div>
             </div>
 

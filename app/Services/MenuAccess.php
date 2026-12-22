@@ -78,13 +78,20 @@ class MenuAccess
             $rows = [];
             foreach ($items as [$icon,$label,$target]) {
                 if (is_array($target)) {
-                    $links = array_intersect_key($this->menus, array_flip($target));
+                    $links = [];
+                    foreach ($target as $label => $route) {
+                        if (isset($this->menus[$route])) {
+                            $links[$route] = $this->menus[$route];
+                        } elseif ($this->admin && $route === 'users.index') {
+                            $links[$route] = (object) ['route' => $route, 'label' => $label, 'position' => 0];
+                        }
+                    }
                     if (! $links) {
                         continue;
                     }
                     $target = [];
                     foreach ($links as $item) {
-                        $target[$item->route] = $item->label;
+                        $target[$item->route] = $item->route === 'cashbank.index' ? 'Master Bank' : $item->label;
                     }
                     $position = reset($links)->position;
                 } else {

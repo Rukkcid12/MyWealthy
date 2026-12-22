@@ -9,7 +9,7 @@ class IncomeObserver
 {
     public function saved(Income $m): void
     {
-        if ($m->opening_balance_id) CurrentAmount::sync($m->opening_balance_id);
+        CurrentAmount::syncMany([$m->getOriginal('opening_balance_id'), $m->opening_balance_id]);
     }
     public function deleted(Income $m): void
     {

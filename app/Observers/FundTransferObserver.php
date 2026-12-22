@@ -9,13 +9,16 @@ class FundTransferObserver
 {
     public function saved(FundTransfer $m): void
     {
-        if ($m->from_opening_balance_id) CurrentAmount::sync($m->from_opening_balance_id);
-        if ($m->to_opening_balance_id)   CurrentAmount::sync($m->to_opening_balance_id);
+        CurrentAmount::syncMany([
+            $m->getOriginal('from_opening_balance_id'),
+            $m->getOriginal('to_opening_balance_id'),
+            $m->from_opening_balance_id,
+            $m->to_opening_balance_id,
+        ]);
     }
 
     public function deleted(FundTransfer $m): void
     {
-        if ($m->from_opening_balance_id) CurrentAmount::sync($m->from_opening_balance_id);
-        if ($m->to_opening_balance_id)   CurrentAmount::sync($m->to_opening_balance_id);
+        CurrentAmount::syncMany([$m->from_opening_balance_id, $m->to_opening_balance_id]);
     }
 }

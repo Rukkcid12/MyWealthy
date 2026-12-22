@@ -123,8 +123,9 @@ class IamTest extends TestCase
             $this->post('/iam/groups', ['name' => $name, 'active' => 1])->assertSessionHasNoErrors();
             $ids[] = DB::table('iam_groups')->where('name', $name)->value('id');
         }
-        $this->post('/users', ['name' => 'New', 'email' => 'new@example.test', 'password' => 'testing123', 'password_confirmation' => 'testing123', 'active' => 0, 'groups' => $ids])->assertRedirect('/users');
+        $response = $this->post('/users', ['name' => 'New', 'email' => 'new@example.test', 'password' => 'testing123', 'password_confirmation' => 'testing123', 'active' => 0, 'groups' => $ids]);
         $account = User::where('email', 'new@example.test')->sole();
+        $response->assertRedirect(route('cashbank.index', ['user_id' => $account->id]));
         $this->assertFalse((bool) $account->is_active);
         $this->assertTrue(\Illuminate\Support\Facades\Hash::check('testing123', $account->password));
         $this->assertEqualsCanonicalizing($ids, DB::table('iam_members')->where('user_id', $account->id)->pluck('group_id')->all());
@@ -143,8 +144,10 @@ class IamTest extends TestCase
         }
         $this->post('/users', $fields + ['groups' => [1]])->assertSessionHasErrors('confirm_admin');
         $this->assertDatabaseCount('users', 2);
-        $this->post('/users', $fields)->assertRedirect('/users');
-        $this->assertFalse((new MenuAccess(User::where('email', $fields['email'])->sole()))->admin);
+        $response = $this->post('/users', $fields);
+        $created = User::where('email', $fields['email'])->sole();
+        $response->assertRedirect(route('cashbank.index', ['user_id' => $created->id]));
+        $this->assertFalse((new MenuAccess($created))->admin);
     }
 
     public function test_user_and_group_rules_follow_deny_precedence_and_view_gate(): void

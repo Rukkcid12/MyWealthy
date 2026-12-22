@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h1 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
-            Saldo Awal
+            Saldo Awal · Langkah 3
         </h1>
     </x-slot>
 
@@ -27,6 +27,7 @@
             <div class="mb-8 overflow-hidden bg-white shadow-sm dark:bg-gray-800 sm:rounded-lg">
                 <div class="p-6 text-gray-900 dark:text-gray-100">
                     <h2 class="text-lg font-semibold">Tambah Saldo Awal</h2>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Pilih master bank yang sudah memiliki pemilik. Isi 0 jika akun belum memiliki saldo.</p>
                     <form method="POST" action="{{ route('saldo.awal.store') }}"
                         class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
                         @csrf
@@ -36,8 +37,8 @@
                                 class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
                                 <option value=""> Pilih Bank </option>
                                 @foreach ($banks as $bank)
-                                    <option value="{{ $bank->id }}" @selected(old('bank_id') == $bank->id)>
-                                        {{ $bank->bank_name }}
+                                    <option value="{{ $bank->id }}" @selected(old('bank_id', request('bank_id')) == $bank->id)>
+                                        {{ $bank->bank_name }}{{ $bank->bank_id ? ' · '.$bank->bank_id : '' }} · {{ $bank->user?->name ?? 'Pemilik tidak ditemukan' }}
                                     </option>
                                 @endforeach
                             </select>
@@ -49,18 +50,6 @@
                                 class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
                         </div>
                         <div>
-                            <label for="category" class="mb-2 block text-sm font-medium">Kategori</label>
-                            <select id="category" name="category" required
-                                class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                                <option value=""> Pilih Kategori </option>
-                                @foreach ($categories as $category)
-                                    <option value="{{ $category }}" @selected(old('category') == $category)>
-                                        {{ $category }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div>
                             <div x-data="{ amount: '{{ old('opening_amount') }}' }" x-init="amount = formatNumberForInput(amount)">
 
                                 <label for="opening_amount_display" class="mb-2 block text-sm font-medium">
@@ -69,7 +58,7 @@
 
                                 <input type="text" id="opening_amount_display" x-model="amount"
                                     @input="amount = formatNumberForInput(amount)" required
-                                    placeholder="contoh: 1.000.000,50"
+                                    placeholder="0 atau contoh: 1.000.000,50"
                                     class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
 
                                 {{-- Input Tersembunyi untuk mengirim nilai bersih ke Controller --}}

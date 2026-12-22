@@ -46,7 +46,7 @@
     @if($page === 'users.index')
         <section class="iam-card">
             <div class="iam-card-head">
-                <div><small>USER ACCOUNT</small><h2>Manajemen akun pengguna</h2></div>
+                <div><small>LANGKAH 1 · USER ACCOUNT</small><h2>Manajemen akun pengguna</h2><p>Daftarkan pengguna lebih dulu, lalu buat master bank dan tetapkan pemiliknya.</p></div>
                 <a class="primary" href="{{ route('users.create') }}"><i class="mw-icon icon-plus-lg"></i> Tambah akun</a>
             </div>
             <div class="iam-card-body">
@@ -64,7 +64,7 @@
                                     @if($memberGroup)<span class="iam-chip">{{ $memberGroup->name }}</span>@endif
                                 @empty <span class="iam-muted">Belum ada grup</span> @endforelse
                             </td>
-                            <td><div class="iam-row-actions"><a href="{{ route('users.edit', $account) }}">Edit</a>@unless($account->is(auth()->user()))<a href="{{ route('iam.user-rules', $account) }}">Hak akses</a>@endunless</div></td>
+                            <td><div class="iam-row-actions"><a href="{{ route('users.edit', $account) }}">Edit</a>@if(request()->attributes->get('menuAccess')?->allows('cashbank.index'))<a href="{{ route('cashbank.index', ['user_id' => $account->id]) }}">Bank ({{ $account->cash_banks_count }})</a>@endif@unless($account->is(auth()->user()))<a href="{{ route('iam.user-rules', $account) }}">Hak akses</a>@endunless</div></td>
                         </tr>
                         @unless($account->is(auth()->user()))
                         <tr class="iam-subrow"><td colspan="4"><details><summary>Atur grup dan status {{ $account->name }}</summary>

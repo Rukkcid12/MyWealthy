@@ -1,388 +1,134 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h1 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
-            Pindah Dana Antar Akun
-        </h1>
-    </x-slot>
+    @php
+        $access = request()->attributes->get('menuAccess');
+        $canCreate = $access?->allows('pindah-dana.store') ?? false;
+        $canEdit = $access?->allows('pindah-dana.update') ?? false;
+        $canDelete = $access?->allows('pindah-dana.destroy') ?? false;
+        $tab = request('tab') === 'history' || !$canCreate ? 'history' : 'entry';
+        $fieldClass = 'mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500';
+        $labelClass = 'block text-sm font-semibold text-[var(--mw-ink)]';
+        $columns = [
+            ['key' => 'date', 'label' => 'Tanggal', 'type' => 'date'],
+            ['key' => 'from_account', 'label' => 'Dari akun', 'type' => 'text'],
+            ['key' => 'to_account', 'label' => 'Ke akun', 'type' => 'text'],
+            ['key' => 'amount', 'label' => 'Jumlah', 'type' => 'number'],
+            ['key' => 'description', 'label' => 'Catatan', 'type' => 'text'],
+        ];
+    @endphp
+    <div class="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8" x-data="fundTransferPage()">
+        <p class="text-xs font-extrabold uppercase tracking-[.18em] text-teal-700 dark:text-teal-300">Antar akun</p>
+        <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-[var(--mw-ink)] sm:text-3xl">Pindah Dana</h1>
+        <p class="mt-2 text-sm text-[var(--mw-muted)]">Pindahkan saldo antar akun dan temukan riwayatnya dengan cepat.</p>
 
-    <div class="py-12">
-        <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
-            {{-- Notifikasi --}}
-            @if (session('status'))
-                <div class="mb-4 rounded-lg bg-emerald-500/20 p-4 text-sm text-emerald-500">
-                    {{ session('status') }}
-                </div>
-            @endif
-            @if ($errors->any())
-                <div class="mb-4 rounded-lg bg-red-500/20 p-4 text-sm text-red-500">
-                    <ul>
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
+        @if (session('status'))<div role="status" class="mt-6 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-900/25 dark:text-teal-100">{{ session('status') }}</div>@endif
+        @if ($errors->any())
+            <div role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+                <strong>Periksa kembali data berikut:</strong>
+                <ul class="mt-2 list-disc pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
+        @endif
 
-            {{-- FORM CREATE --}}
-            <div class="mb-8 overflow-hidden bg-white shadow-sm dark:bg-gray-800 sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100">
-                    <h2 class="text-lg font-semibold">Formulir Pindah Dana Baru</h2>
-                    <form method="POST" action="{{ route('pindah-dana.store') }}"
-                        class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
-                        @csrf
+        <nav class="mt-8 flex gap-1 border-b border-[var(--mw-line)]" aria-label="Bagian pindah dana">
+            @if ($canCreate)<a href="{{ route('pindah-dana.create', ['tab' => 'entry']) }}" @if ($tab === 'entry') aria-current="page" @endif class="border-b-2 px-4 py-3 text-sm font-bold {{ $tab === 'entry' ? 'border-teal-600 text-teal-700 dark:text-teal-300' : 'border-transparent text-[var(--mw-muted)]' }}">Pindah dana baru</a>@endif
+            <a href="{{ route('pindah-dana.create', ['tab' => 'history']) }}" @if ($tab === 'history') aria-current="page" @endif class="border-b-2 px-4 py-3 text-sm font-bold {{ $tab === 'history' ? 'border-teal-600 text-teal-700 dark:text-teal-300' : 'border-transparent text-[var(--mw-muted)]' }}">Riwayat transaksi</a>
+        </nav>
 
-                        {{-- Akun Sumber --}}
-                        <div>
-                            <label for="from_opening_balance_id" class="mb-2 block text-sm font-medium">Ambil Dana Dari
-                                Akun</label>
-                            <select id="from_opening_balance_id" name="from_opening_balance_id" required
-                                class="block w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white form-select">
-                                <option value="">-- Pilih Akun Sumber --</option>
-                                @foreach ($sourceAccounts as $acc)
-                                    <option value="{{ $acc->id  }}">{{ $acc->dropdown_label }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        {{-- Akun Tujuan --}}
-                        <div>
-                            <label for="to_opening_balance_id" class="mb-2 block text-sm font-medium">Pindahkan Dana Ke
-                                Akun</label>
-                            <select id="to_opening_balance_id" name="to_opening_balance_id" required
-                                class="block w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white form-select">
-                                <option value="">-- Pilih Akun Tujuan --</option>
-                                @foreach ($destinationAccounts as $acc)
-                                    <option value="{{ $acc->id  }}">{{ $acc->dropdown_label }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        {{-- Tanggal --}}
-                        <div>
-                            <label for="transaction_date" class="mb-2 block text-sm font-medium">Tanggal
-                                Transaksi</label>
-                            <input type="date" id="transaction_date" name="transaction_date" required
-                                value="{{ old('transaction_date', now()->format('Y-m-d')) }}"
-                                class="block w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                        </div>
-
-                        {{-- Nominal --}}
-                        <div>
-                            <label for="amount" class="mb-2 block text-sm font-medium">Jumlah (Rp)</label>
-                            <input type="text" id="amount" name="amount" required value="{{ old('amount') }}"
-                                placeholder="contoh: 500.000"
-                                class="currency-input block w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                            <input type="hidden" id="amount_raw" name="amount_raw">
-                        </div>
-
-                        {{-- Deskripsi --}}
-                        <div class="md:col-span-2">
-                            <label for="description" class="mb-2 block text-sm font-medium">Deskripsi (Opsional)</label>
-                            <textarea id="description" name="description" rows="3"
-                                class="block w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white">{{ old('description') }}</textarea>
-                        </div>
-
-                        <div class="md:col-span-2">
-                            <button type="submit"
-                                class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
-                                Simpan Transaksi
-                            </button>
-                        </div>
+        @if ($tab === 'entry')
+            <div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(260px,.7fr)]">
+                <section class="rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] p-5 shadow-sm sm:p-6">
+                    <h2 class="text-lg font-bold text-[var(--mw-ink)]">Pindah dana baru</h2>
+                    <p class="mt-1 text-sm text-[var(--mw-muted)]">Pilih dua akun berbeda, lalu isi nominal dan tanggal.</p>
+                    <form method="POST" action="{{ route('pindah-dana.store') }}" class="mt-6 grid gap-4 sm:grid-cols-2">@csrf
+                        <div><label for="from_opening_balance_id" class="{{ $labelClass }}">Dari akun *</label><select id="from_opening_balance_id" name="from_opening_balance_id" required class="{{ $fieldClass }}"><option value="">Pilih akun sumber</option>@foreach ($sourceAccounts as $account)<option value="{{ $account->id }}" @selected(old('from_opening_balance_id') == $account->id)>{{ $account->dropdown_label }}</option>@endforeach</select></div>
+                        <div><label for="to_opening_balance_id" class="{{ $labelClass }}">Ke akun *</label><select id="to_opening_balance_id" name="to_opening_balance_id" required class="{{ $fieldClass }}"><option value="">Pilih akun tujuan</option>@foreach ($destinationAccounts as $account)<option value="{{ $account->id }}" @selected(old('to_opening_balance_id') == $account->id)>{{ $account->dropdown_label }}</option>@endforeach</select></div>
+                        <div><label for="transaction_date" class="{{ $labelClass }}">Tanggal *</label><input id="transaction_date" type="date" name="transaction_date" value="{{ old('transaction_date', now()->toDateString()) }}" required class="{{ $fieldClass }}"></div>
+                        <div><label for="amount_display" class="{{ $labelClass }}">Jumlah (Rp) *</label><input id="amount_display" type="text" inputmode="decimal" autocomplete="off" x-model="amountInput" @input="amountInput = formatAmount($event.target.value)" placeholder="0" required class="{{ $fieldClass }}"><input type="hidden" name="amount_raw" :value="toRaw(amountInput)"><p class="mt-1.5 text-xs text-[var(--mw-muted)]">Contoh: 500.000 atau 500.000,50</p></div>
+                        <div class="sm:col-span-2"><label for="description" class="{{ $labelClass }}">Catatan (opsional)</label><textarea id="description" name="description" rows="3" placeholder="Contoh: pindah ke tabungan" class="{{ $fieldClass }}">{{ old('description') }}</textarea></div>
+                        <div class="sm:col-span-2 flex justify-end border-t border-[var(--mw-line)] pt-5"><button type="submit" class="rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white hover:bg-teal-700">Simpan pindah dana</button></div>
                     </form>
-                </div>
+                </section>
+                <aside class="rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] p-5 shadow-sm sm:p-6">
+                    <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-teal-100 text-xl text-teal-700 dark:bg-teal-900/30 dark:text-teal-300" aria-hidden="true">↔</span>
+                    <h2 class="mt-4 text-base font-bold text-[var(--mw-ink)]">Saldo berpindah, total tetap</h2>
+                    <p class="mt-2 text-sm leading-6 text-[var(--mw-muted)]">Saldo akun sumber berkurang dan saldo akun tujuan bertambah dengan jumlah yang sama.</p>
+                    <a href="{{ route('pindah-dana.create', ['tab' => 'history']) }}" class="mt-5 inline-flex text-sm font-bold text-teal-700 hover:underline dark:text-teal-300">Lihat riwayat transaksi →</a>
+                </aside>
             </div>
-
-            {{-- RIWAYAT TRANSAKSI --}}
-            <div class="overflow-hidden bg-white shadow-sm dark:bg-gray-800 sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100" x-data="fundTransferPage()">
-                    <h2 class="text-lg font-semibold">Riwayat Pindah Dana</h2>
-                    <div class="mt-4 overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                            <thead class="bg-gray-50 dark:bg-gray-700">
-                                <tr>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                                        Tanggal</th>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                                        Dari Akun</th>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                                        Ke Akun</th>
-                                    <th
-                                        class="px-6 py-3 text-right text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                                        Jumlah</th>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                                        Deskripsi</th>
-                                    <th class="relative px-6 py-3"><span class="sr-only">Aksi</span></th>
-                                </tr>
-                            </thead>
-
-                            {{-- [PERBAIKAN] Ganti total TBODY agar sesuai Controller --}}
-                            <tbody class="divide-y divide-gray-200 bg-white dark:bg-gray-800">
-                                @forelse ($history as $row)
-                                    <tr>
-                                        {{-- TANGGAL --}}
-                                        <td
-                                            class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
-                                            {{ \Carbon\Carbon::parse($row->transaction_date)->format('d/m/Y') }}
-                                        </td>
-
-                                        {{-- DARI AKUN --}}
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm">
-                                            <div>{{ $row->fromAccount->legal_number ?? '' }}</div>
-                                            <div class="text-xs text-gray-400">{{ $row->fromAccount->name ?? 'N/A' }}
-                                            </div>
-                                        </td>
-
-                                        {{-- KE AKUN --}}
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm">
-                                            <div>{{ $row->toAccount->legal_number ?? '' }}</div>
-                                            <div class="text-xs text-gray-400">{{ $row->toAccount->name ?? 'N/A' }}
-                                            </div>
-                                        </td>
-
-                                        {{-- JUMLAH --}}
-                                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-mono">
-                                            Rp {{ number_format($row->amount, 0, ',', '.') }}
-                                        </td>
-
-                                        {{-- DESKRIPSI --}}
-                                        <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
-                                            {{ $row->description ?? '-' }}
-                                        </td>
-
-                                        {{-- AKSI --}}
-                                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                            <button @click="openEditModal({{ json_encode($row) }})"
-                                                class="text-teal-600 hover:text-teal-900 dark:text-teal-400">Edit</button>
-                                            <button @click="openDeleteModal({{ $row->id }})"
-                                                class="ml-4 text-red-600 hover:text-red-900 dark:text-red-400">Hapus</button>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="6" class="px-6 py-4 text-center text-sm text-gray-500">
-                                            Belum ada riwayat pindah dana.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                    @if ($history->hasPages())
-                        <div class="mt-4">{{ $history->onEachSide(1)->links() }}</div>
-                    @endif
-
-                    {{-- MODAL EDIT --}}
-                    <div x-show="editModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto">
-                        <div class="flex min-h-screen items-center justify-center p-4">
-                            <div @click="editModalOpen = false" class="fixed inset-0 bg-gray-500/75 transition-opacity">
-                            </div>
-                            <div @click.stop
-                                class="relative w-full max-w-lg rounded-lg bg-white p-6 shadow-xl dark:bg-gray-800">
-                                <h3 class="text-lg font-medium text-gray-900 dark:text-gray-100">Edit Transaksi Pindah
-                                    Dana</h3>
-                                <form :action="`/pindah-dana/${editingItem.id}`" method="POST" class="mt-4 space-y-4">
-                                    @csrf
-                                    @method('PUT')
-                                    <div>
-                                        <label class="mb-2 block text-sm font-medium">Dari Akun</label>
-                                        <select name="from_opening_balance_id" x-model="editingItem.from_opening_balance_id" required
-                                            class="w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                                            @foreach ($sourceAccounts as $acc)
-                                                <option value="{{ $acc->id  }}">{{ $acc->dropdown_label }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label class="mb-2 block text-sm font-medium">Ke Akun</label>
-                                        <select name="to_opening_balance_id" x-model="editingItem.to_opening_balance_id" required
-                                            class="w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                                            @foreach ($destinationAccounts as $acc)
-                                                <option value="{{ $acc->id  }}">{{ $acc->dropdown_label }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label class="mb-2 block text-sm font-medium">Tanggal</label>
-                                        {{-- [PERBAIKAN] Ganti x-model ke 'transaction_date' --}}
-                                        <input type="date" name="transaction_date"
-                                            x-model="editingItem.transaction_date" required
-                                            class="w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                                    </div>
-                                    <div x-data="editTransferForm(editingItem.amount)" class="mb-4">
-                                        <label class="block mb-2 text-sm font-medium">Jumlah</label>
-
-                                        {{-- ✅ Input Tampilan: Display nilai yang diformat --}}
-                                        <input type="text" x-bind:value="amountDisplay"
-                                            x-on:input="handleInput($event.target.value)"
-                                            class="block w-full rounded-md dark:bg-gray-700 dark:text-white">
-
-                                        {{-- ✅ Nilai asli: Dikirim ke Controller --}}
-                                        <input type="hidden" name="amount_raw" x-bind:value="amountRaw">
-                                    </div>
-
-                                    <div>
-                                        <label class="mb-2 block text-sm font-medium">Deskripsi</label>
-                                        <textarea name="description" x-model="editingItem.description" rows="3"
-                                            class="w-full rounded-md dark:border-gray-600 dark:bg-gray-700 dark:text-white"></textarea>
-                                    </div>
-                                    <div class="flex justify-end space-x-2 pt-4">
-                                        <button type="button" @click="editModalOpen = false"
-                                            class="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">Batal</button>
-                                        <button type="submit"
-                                            class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">Simpan
-                                            Perubahan</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- MODAL DELETE --}}
-                    <div x-show="deleteModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto">
-                        <div class="flex min-h-screen items-center justify-center p-4">
-                            <div @click="deleteModalOpen = false"
-                                class="fixed inset-0 bg-gray-500/75 transition-opacity"></div>
-                            <div @click.stop
-                                class="relative w-full max-w-md rounded-lg bg-white p-6 shadow-xl dark:bg-gray-800">
-                                <h3 class="text-lg font-medium text-gray-900 dark:text-gray-100">Konfirmasi Hapus</h3>
-                                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                                    Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat
-                                    dibatalkan.
-                                </p>
-                                <form :action="`/pindah-dana/${deletingItemId}`" method="POST"
-                                    class="mt-6 flex justify-end space-x-2">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="button" @click="deleteModalOpen = false"
-                                        class="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">Batal</button>
-                                    <button type="submit"
-                                        class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">Ya,
-                                        Hapus</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
+        @else
+            <div class="mt-6">
+                <x-data-grid id="transfer-history" :rows="$history" :action="route('pindah-dana.create')" :reset-url="route('pindah-dana.create', ['tab' => 'history'])" :grid-columns="$columns" title="Riwayat pindah dana" description="Cari, saring, dan kelola perpindahan saldo antar akun." search-placeholder="Cari catatan atau nama akun...">
+                    <x-slot:hidden><input type="hidden" name="tab" value="history"></x-slot:hidden>
+                    <x-slot:filters>
+                        <label class="text-xs font-semibold text-[var(--mw-muted)]">Dari akun<select name="from_account" class="{{ $fieldClass }}"><option value="">Semua akun sumber</option>@foreach ($sourceAccounts as $account)<option value="{{ $account->id }}" @selected(request('from_account') == $account->id)>{{ $account->name }}</option>@endforeach</select></label>
+                        <label class="text-xs font-semibold text-[var(--mw-muted)]">Ke akun<select name="to_account" class="{{ $fieldClass }}"><option value="">Semua akun tujuan</option>@foreach ($destinationAccounts as $account)<option value="{{ $account->id }}" @selected(request('to_account') == $account->id)>{{ $account->name }}</option>@endforeach</select></label>
+                        <label class="text-xs font-semibold text-[var(--mw-muted)]">Dari tanggal<input type="date" name="date_from" value="{{ is_string(request('date_from')) ? request('date_from') : '' }}" class="{{ $fieldClass }}"></label>
+                        <label class="text-xs font-semibold text-[var(--mw-muted)]">Sampai tanggal<input type="date" name="date_to" value="{{ is_string(request('date_to')) ? request('date_to') : '' }}" class="{{ $fieldClass }}"></label>
+                        <label class="text-xs font-semibold text-[var(--mw-muted)]">Urutkan<select name="sort" class="{{ $fieldClass }}"><option value="newest" @selected(request('sort', 'newest') === 'newest')>Terbaru</option><option value="oldest" @selected(request('sort') === 'oldest')>Terlama</option><option value="amount_high" @selected(request('sort') === 'amount_high')>Nominal terbesar</option><option value="amount_low" @selected(request('sort') === 'amount_low')>Nominal terkecil</option></select></label>
+                    </x-slot:filters>
+                    <x-slot:head><tr><x-data-grid.heading label="Tanggal" field="date" /><x-data-grid.heading label="Dari akun" field="from_account" /><x-data-grid.heading label="Ke akun" field="to_account" /><x-data-grid.heading label="Catatan" field="description" /><x-data-grid.heading label="Jumlah" field="amount" align="right" />@if ($canEdit || $canDelete)<x-data-grid.heading label="Aksi" align="right" />@endif</tr></x-slot:head>
+                    <x-slot:body>
+                        @forelse ($history as $row)
+                            <tr class="transition hover:bg-teal-50/60 dark:hover:bg-teal-900/15">
+                                <td class="whitespace-nowrap px-4 py-4 font-medium">{{ $row->transaction_date->format('d/m/Y') }}</td>
+                                <td class="whitespace-nowrap px-4 py-4">{{ $row->fromAccount->name ?? 'Akun dihapus' }}</td>
+                                <td class="whitespace-nowrap px-4 py-4">{{ $row->toAccount->name ?? 'Akun dihapus' }}</td>
+                                <td class="max-w-[280px] truncate px-4 py-4 text-[var(--mw-muted)]" title="{{ $row->description }}">{{ $row->description ?: '—' }}</td>
+                                <td class="whitespace-nowrap px-4 py-4 text-right font-extrabold text-teal-700 dark:text-teal-300">Rp {{ number_format((float) $row->amount, 2, ',', '.') }}</td>
+                                @if ($canEdit || $canDelete)
+                                    <td class="whitespace-nowrap px-4 py-4 text-right">
+                                        @if ($canEdit)<button type="button" data-update-url="{{ route('pindah-dana.update', $row->id) }}" data-from-account="{{ $row->from_opening_balance_id }}" data-to-account="{{ $row->to_opening_balance_id }}" data-date="{{ $row->transaction_date->format('Y-m-d') }}" data-amount="{{ $row->amount }}" data-description="{{ $row->description }}" @click="openEdit($el.dataset)" class="rounded-lg px-2 py-1.5 text-xs font-bold text-teal-700 hover:bg-teal-100 dark:text-teal-300">Edit</button>@endif
+                                        @if ($canDelete && (string) $row->user_id === (string) auth()->id())<button type="button" data-delete-url="{{ route('pindah-dana.destroy', $row->id) }}" @click="openDelete($el.dataset.deleteUrl)" class="rounded-lg px-2 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 dark:text-red-400">Hapus</button>@endif
+                                    </td>
+                                @endif
+                            </tr>
+                        @empty
+                            <tr><td colspan="{{ $canEdit || $canDelete ? 6 : 5 }}" class="px-4 py-12 text-center text-sm text-[var(--mw-muted)]">Belum ada pindah dana yang cocok dengan filter.</td></tr>
+                        @endforelse
+                    </x-slot:body>
+                </x-data-grid>
             </div>
-        </div>
+            @if ($canEdit)
+                <div x-show="editOpen" x-cloak @keydown.escape.window="editOpen = false" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/55 p-4" @click.self="editOpen = false">
+                    <div role="dialog" aria-modal="true" aria-label="Edit pindah dana" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[var(--mw-paper)] p-6 shadow-2xl">
+                        <h2 class="text-lg font-bold text-[var(--mw-ink)]">Edit pindah dana</h2>
+                        <form :action="edit.updateUrl" method="POST" class="mt-5 grid gap-4 sm:grid-cols-2">@csrf @method('PUT')
+                            <div><label class="{{ $labelClass }}">Dari akun</label><select name="from_opening_balance_id" x-model="edit.fromAccount" required class="{{ $fieldClass }}">@foreach ($sourceAccounts as $account)<option value="{{ $account->id }}">{{ $account->name }}</option>@endforeach</select></div>
+                            <div><label class="{{ $labelClass }}">Ke akun</label><select name="to_opening_balance_id" x-model="edit.toAccount" required class="{{ $fieldClass }}">@foreach ($destinationAccounts as $account)<option value="{{ $account->id }}">{{ $account->name }}</option>@endforeach</select></div>
+                            <div><label class="{{ $labelClass }}">Tanggal</label><input type="date" name="transaction_date" x-model="edit.date" required class="{{ $fieldClass }}"></div>
+                            <div><label class="{{ $labelClass }}">Jumlah (Rp)</label><input type="text" inputmode="decimal" x-model="edit.amount" @input="edit.amount = formatAmount($event.target.value)" required class="{{ $fieldClass }}"><input type="hidden" name="amount_raw" :value="toRaw(edit.amount)"></div>
+                            <div class="sm:col-span-2"><label class="{{ $labelClass }}">Catatan</label><textarea name="description" x-model="edit.description" rows="3" class="{{ $fieldClass }}"></textarea></div>
+                            <div class="sm:col-span-2 flex justify-end gap-2 border-t border-[var(--mw-line)] pt-4"><button type="button" @click="editOpen = false" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold text-[var(--mw-ink)]">Batal</button><button type="submit" class="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-bold text-white">Simpan perubahan</button></div>
+                        </form>
+                    </div>
+                </div>
+            @endif
+            @if ($canDelete)
+                <div x-show="deleteOpen" x-cloak @keydown.escape.window="deleteOpen = false" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/55 p-4" @click.self="deleteOpen = false">
+                    <div role="dialog" aria-modal="true" aria-label="Hapus pindah dana" class="w-full max-w-md rounded-2xl bg-[var(--mw-paper)] p-6 shadow-2xl"><h2 class="text-lg font-bold text-[var(--mw-ink)]">Hapus transaksi?</h2><p class="mt-2 text-sm text-[var(--mw-muted)]">Transaksi dihapus dan saldo kedua akun dihitung ulang.</p><form :action="deleteUrl" method="POST" class="mt-6 flex justify-end gap-2">@csrf @method('DELETE')<button type="button" @click="deleteOpen = false" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold">Batal</button><button type="submit" class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white">Hapus transaksi</button></form></div>
+                </div>
+            @endif
+        @endif
     </div>
-
-    {{-- SCRIPT ALPINE.JS BARU --}}
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            const input = document.querySelector('.currency-input');
-            const raw = document.getElementById('amount_raw');
-
-            function formatRupiah(angka) {
-                return angka.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-            }
-
-            function cleanNumber(str) {
-                return str.replace(/\./g, "").replace(/[^0-9]/g, "");
-            }
-
-            input.addEventListener('input', function() {
-                let cleaned = cleanNumber(this.value);
-                if (cleaned === "") {
-                    this.value = "";
-                    raw.value = "";
-                    return;
-                }
-
-                this.value = formatRupiah(cleaned);
-                raw.value = cleaned; // nilai asli tanpa titik
-            });
-
-            // Saat load halaman, format ulang jika ada old() value
-            if (input.value) {
-                let cleaned = cleanNumber(input.value);
-                input.value = formatRupiah(cleaned);
-                raw.value = cleaned;
-            }
-        });
-
-        function formatAmountDisplay(el) {
-            let number = el.value.replace(/\D/g, ""); // ambil angka saja
-            document.getElementById("amount_raw").value = number; // isi raw
-            el.value = new Intl.NumberFormat("id-ID").format(number); // tampil format
-        }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            let display = document.getElementById('amount_display');
-            if (display && display.value) {
-                formatAmountDisplay(display);
-            }
-        });
-
-        const formatToIDR = (value) => {
-            const floatValue = parseFloat(value || 0);
-            const formatter = new Intl.NumberFormat('id-ID', {
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 2
-            });
-            return formatter.format(floatValue);
-        };
-
-        function editTransferForm(initialAmount) {
-            return {
-                amountRaw: initialAmount,
-                amountDisplay: formatToIDR(initialAmount),
-
-                handleInput(newValue) {
-                    let s = String(newValue).replace(/[^\d,]/g, '');
-
-                    if (!s) {
-                        this.amountRaw = 0;
-                        this.amountDisplay = '';
-                        return;
-                    }
-
-                    const floatValue = parseFloat(s.replace(',', '.') || 0);
-                    this.amountRaw = floatValue;
-
-                    const formatter = new Intl.NumberFormat('id-ID', {
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 2
-                    });
-                    this.amountDisplay = formatter.format(floatValue);
-                }
-            }
-        }
-
         function fundTransferPage() {
             return {
-                editModalOpen: false,
-                deleteModalOpen: false,
-                editingItem: {},
-                deletingItemId: null,
-
-                openEditModal(item) {
-                    // Salin data item
-                    let editableItem = JSON.parse(JSON.stringify(item));
-
-                    // [PERBAIKAN] Ubah format tanggal 'transaction_date' menjadi 'Y-m-d' untuk input
-                    if (editableItem.transaction_date) {
-                        // Hanya ambil bagian tanggal (asumsi format dari DB adalah YYYY-MM-DD HH:MM:SS)
-                        editableItem.transaction_date = editableItem.transaction_date.split(' ')[0];
-                    }
-
-                    // Simpan data yang sudah diperbaiki ke scope Alpine
-                    this.editingItem = editableItem;
-                    this.editModalOpen = true;
+                amountInput: @js(old('amount_raw') ? number_format((float) old('amount_raw'), 2, ',', '.') : ''),
+                editOpen: false, deleteOpen: false, deleteUrl: '', edit: {},
+                formatAmount(raw) {
+                    const cleaned = String(raw ?? '').replace(/[^\d,]/g, '');
+                    if (!cleaned) return '';
+                    const comma = cleaned.indexOf(',');
+                    const whole = (comma < 0 ? cleaned : cleaned.slice(0, comma)).replace(/^0+(?=\d)/, '');
+                    const grouped = (whole || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                    return comma < 0 ? grouped : grouped + ',' + cleaned.slice(comma + 1).replace(/,/g, '').slice(0, 2);
                 },
-
-                openDeleteModal(id) {
-                    this.deletingItemId = id;
-                    this.deleteModalOpen = true;
-                }
-            }
+                toRaw(formatted) { return String(formatted ?? '').replace(/\./g, '').replace(',', '.'); },
+                openEdit(data) {
+                    this.edit = { updateUrl: data.updateUrl, fromAccount: data.fromAccount, toAccount: data.toAccount, date: data.date, amount: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(data.amount || 0)), description: data.description || '' };
+                    this.editOpen = true;
+                },
+                openDelete(url) { this.deleteUrl = url; this.deleteOpen = true; },
+            };
         }
     </script>
 </x-app-layout>

@@ -59,7 +59,12 @@ class User extends Authenticatable
 
     public function openingBalances(): HasMany
     {
-        return $this->hasMany(OpeningBalance::class, 'owner_id');
+        return $this->hasMany(OpeningBalance::class, 'user_id');
+    }
+
+    public function cashBanks(): HasMany
+    {
+        return $this->hasMany(CashBank::class, 'user_id');
     }
 
     public function incomeTypes(): HasMany

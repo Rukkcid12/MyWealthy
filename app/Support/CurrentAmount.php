@@ -62,6 +62,10 @@ class CurrentAmount
      */
     public static function compute(int $accountId): float
     {
+        if (BankLedger::available()) {
+            return round((float) DB::table('bank_tran')->where('opening_balance_id', $accountId)->sum('nominal'), 2);
+        }
+
         // 0) Ambil opening balance + bank_id
         $ob = DB::table('opening_balances')
             ->where('id', $accountId)
@@ -154,6 +158,11 @@ class CurrentAmount
      */
     public static function sync(int $accountId): void
     {
+        if (BankLedger::available()) {
+            BankLedger::rebuildAccount($accountId);
+            return;
+        }
+
         DB::table('opening_balances')
             ->where('id', $accountId)
             ->update([
@@ -167,7 +176,9 @@ class CurrentAmount
      */
     public static function syncMany(array $accountIds): void
     {
-        foreach (array_unique($accountIds) as $id) {
+        $ids = array_unique(array_filter(array_map('intval', $accountIds)));
+        sort($ids);
+        foreach ($ids as $id) {
             self::sync((int) $id);
         }
     }

@@ -9,7 +9,7 @@ class ExpenseObserver
 {
     public function saved(Expense $m): void
     {
-        if ($m->opening_balance_id) CurrentAmount::sync($m->opening_balance_id);
+        CurrentAmount::syncMany([$m->getOriginal('opening_balance_id'), $m->opening_balance_id]);
     }
     public function deleted(Expense $m): void
     {

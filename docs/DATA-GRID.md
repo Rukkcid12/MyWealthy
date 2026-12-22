@@ -1,6 +1,6 @@
 # Data grid MyWealthy
 
-Komponen grid dipakai oleh halaman transaksi dan jenis pemasukan serta pengeluaran. Ia memakai Tailwind untuk tampilan, Alpine untuk pembuat kondisi, dan `App\Support\DataGrid` untuk pencarian, filter kolom, sort, serta pagination di server. Tidak perlu jQuery, Bootstrap, atau DataTables.
+Komponen grid dipakai oleh halaman transaksi dan jenis pemasukan serta pengeluaran, juga riwayat pindah dana. Ia memakai Tailwind untuk tampilan, Alpine untuk pembuat kondisi, dan `App\Support\DataGrid` untuk pencarian, filter kolom, sort, serta pagination di server. Tidak perlu jQuery, Bootstrap, atau DataTables.
 
 ## Memanggil di controller
 

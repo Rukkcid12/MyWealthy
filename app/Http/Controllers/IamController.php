@@ -22,7 +22,7 @@ class IamController extends Controller
         $grants = DB::table('iam_grants')->where('group_id', $group?->id)->pluck('effect', 'action_id');
         $search = trim((string) $request->query('q', ''));
         $userCount = User::count();
-        $users = User::query()
+        $users = User::query()->withCount('cashBanks')
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('name', 'like', '%'.$search.'%')
                     ->orWhere('email', 'like', '%'.$search.'%');

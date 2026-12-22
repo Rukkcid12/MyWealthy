@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Support\BankLedger;
+use App\Support\CurrentAmount;
 
 /**
  * Model: OpeningBalance (Saldo Awal)
@@ -67,6 +69,9 @@ class OpeningBalance extends Model
                 $model->current_amount = $model->opening_amount;
             }
         });
+        static::created(fn (self $model) => CurrentAmount::sync((int) $model->id));
+        static::updated(fn (self $model) => CurrentAmount::sync((int) $model->id));
+        static::deleted(fn (self $model) => CurrentAmount::sync((int) $model->id));
     }
 
     /* ============================================================
@@ -118,6 +123,10 @@ class OpeningBalance extends Model
      |============================================================*/
     public function computeCurrentAmount(): float
     {
+        if (BankLedger::available()) {
+            return CurrentAmount::compute((int) $this->id);
+        }
+
         $bankId = $this->bank_id;
         $obId   = $this->id;
         $from    = $this->effective_date?->format('Y-m-d') ?? '1970-01-01';
@@ -210,6 +219,12 @@ class OpeningBalance extends Model
      |============================================================*/
     public function recalcAndPersist(): void
     {
+        if (BankLedger::available()) {
+            CurrentAmount::sync((int) $this->id);
+            $this->refresh();
+            return;
+        }
+
         $value = $this->computeCurrentAmount();
 
         if (Schema::connection($this->getConnectionName())->hasColumn($this->getTable(), 'current_amount')) {

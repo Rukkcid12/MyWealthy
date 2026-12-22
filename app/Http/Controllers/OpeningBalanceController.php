@@ -8,6 +8,8 @@ use App\Support\CurrentAmount;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OpeningBalanceController extends Controller
 {
@@ -16,55 +18,41 @@ class OpeningBalanceController extends Controller
     {
         // 1. Ambil semua data CashBank untuk keperluan dropdown/input bank
         // Kita hanya mengambil kolom 'bank_name'
-        $banks = CashBank::orderBy('bank_name', 'asc')->get(['id', 'bank_name']);
-
-        // 2. Tentukan kategori yang tersedia untuk Saldo Awal
-        // (Asumsi categories diambil dari sumber lain, di sini kita hardcode sementara)
-        $categories = ['Kas', 'Bank', 'E-Wallet'];
+        $banks = CashBank::with('user:id,name')->orderBy('bank_name', 'asc')->get(['id', 'bank_name', 'bank_id', 'user_id']);
 
         // 3. Tampilkan view dan kirim data banks dan categories
         return view('saldo.awal.index', [
             'banks' => $banks,
-            'categories' => $categories,
         ]);
     }
 
 
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'bank_id'        => 'required|exists:cashbank,id',
-            'category'       => 'required',
-            'opening_amount' => 'required|numeric',
+            'opening_amount' => 'required|numeric|min:0',
             'effective_date' => 'required|date',
             'notes'          => 'nullable|string'
         ]);
 
-        // === CEK DUPLIKASI OPENING BALANCE ===
-        $existing = OpeningBalance::where('bank_id', $request->bank_id)->first();
+        DB::transaction(function () use ($data) {
+            $cashBank = CashBank::whereKey($data['bank_id'])->lockForUpdate()->firstOrFail();
+            if (OpeningBalance::where('bank_id', $cashBank->id)->exists()) {
+                throw ValidationException::withMessages(['bank_id' => 'Saldo awal untuk bank ini sudah pernah dibuat.']);
+            }
 
-        if ($existing) {
-            return back()
-                ->withErrors(['bank_id' => 'Opening balance untuk bank ini sudah pernah dibuat.'])
-                ->withInput();
-        }
-
-        // Ambil data bank
-        $cashBank = CashBank::findOrFail($request->bank_id);
-
-        // User ID diambil dari CashBank (bukan Auth)
-        $userId = $cashBank->user_id;
-
-        OpeningBalance::create([
-            'bank_id'        => $request->bank_id,
-            'user_id'        => $userId,
-            'name'           => $cashBank->bank_name,
-            'category'       => $request->category,
-            'opening_amount' => $request->opening_amount,
-            'current_amount' => $request->opening_amount,
-            'effective_date' => $request->effective_date,
-            'notes'          => $request->notes,
-        ]);
+            OpeningBalance::create([
+                'bank_id'        => $cashBank->id,
+                'user_id'        => $cashBank->user_id,
+                'name'           => $cashBank->bank_name,
+                'category'       => $cashBank->category === 'Tunai' ? 'Kas' : $cashBank->category,
+                'opening_amount' => $data['opening_amount'],
+                'current_amount' => $data['opening_amount'],
+                'effective_date' => $data['effective_date'],
+                'notes'          => $data['notes'] ?? '',
+            ]);
+        });
 
         return back()->with('status', 'Saldo awal berhasil ditambahkan!');
     }

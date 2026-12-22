@@ -97,7 +97,7 @@ class UserController extends Controller
             $parent = $field;
         }
 
-        DB::transaction(function () use ($data, $address, $request) {
+        $user = DB::transaction(function () use ($data, $address, $request) {
             $ids = $data['groups'] ?? [];
             $groups = DB::table('iam_groups')->whereIn('id', $ids)->where('active', true)->lockForUpdate()->get();
             if (count($ids) !== $groups->count()) {
@@ -112,7 +112,14 @@ class UserController extends Controller
             foreach ($groups as $group) {
                 DB::table('iam_members')->insert(['group_id' => $group->id, 'user_id' => $user->id]);
             }
+
+            return $user;
         });
+
+        if ($request->attributes->get('menuAccess')?->allows('cashbank.store')) {
+            return redirect()->route('cashbank.index', ['user_id' => $user->id])
+                ->with('status', 'Akun '.$data['name'].' berhasil dibuat. Lanjutkan dengan membuat master bank untuk akun ini.');
+        }
 
         return redirect()->route('users.index')->with('success', 'Akun '.$data['name'].' berhasil dibuat.');
     }

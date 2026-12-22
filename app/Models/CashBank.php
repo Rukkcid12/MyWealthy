@@ -34,4 +34,20 @@ class CashBank extends Model
     {
         return $this->hasMany(OpeningBalance::class, 'bank_id');
     }
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class, 'bank_id');
+    }
+
+    public function receivables(): HasMany
+    {
+        return $this->hasMany(Receivable::class, 'bank_id');
+    }
+
+    public function payables(): HasMany
+    {
+        return $this->hasMany(Payable::class, 'bank_id');
+    }
+
 }
