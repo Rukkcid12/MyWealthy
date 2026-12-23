@@ -3,9 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CashBank;
-use App\Models\OpeningBalance;
 use App\Models\User;
-use App\Support\CurrentAmount;
 use App\Support\DataGrid;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -84,13 +82,7 @@ class CashBankController extends Controller
         }
 
         $validated['bank_id'] ??= '';
-        DB::transaction(function () use ($cashbank, $validated) {
-            $cashbank->update($validated);
-            foreach (OpeningBalance::where('bank_id', $cashbank->id)->get(['id']) as $account) {
-                DB::table('opening_balances')->where('id', $account->id)->update(['name' => $cashbank->bank_name]);
-                CurrentAmount::sync((int) $account->id);
-            }
-        });
+        DB::transaction(fn () => $cashbank->update($validated));
 
         return back()->with('status', 'Master bank diperbarui.');
     }

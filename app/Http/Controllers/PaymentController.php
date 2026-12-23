@@ -2,171 +2,138 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Payment;
-use App\Models\Payable;
 use App\Models\OpeningBalance;
+use App\Models\Payable;
+use App\Models\Payment;
+use App\Support\DataGrid;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PaymentController extends Controller
 {
-    /**
-     * LIST PEMBAYARAN
-     */
-    public function index()
+    public function index(Request $request)
     {
-        $userId = Auth::id();
+        $userId = $request->user()->id;
+        $payments = DataGrid::paginate(
+            Payment::query()->with(['payable.party:id,name', 'openingBalance.bank:id,bank_name,bank_id'])
+                ->where('user_id', $userId),
+            $request,
+            ['note', 'reference', 'openingBalance.name'],
+            [
+                'payable' => fn ($query, $value) => ctype_digit($value) ? $query->where('payable_id', $value) : null,
+                'account' => fn ($query, $value) => ctype_digit($value) ? $query->where('opening_balance_id', $value) : null,
+            ],
+            [
+                'newest' => fn ($query) => $query->orderByDesc('paid_at')->orderByDesc('id'),
+                'oldest' => fn ($query) => $query->orderBy('paid_at')->orderBy('id'),
+            ],
+            'newest',
+            gridColumns: [
+                'date' => ['field' => 'paid_at', 'type' => 'date'],
+                'account' => ['field' => 'openingBalance.name', 'type' => 'text'],
+                'amount' => ['field' => 'amount', 'type' => 'number'],
+                'reference' => ['field' => 'reference', 'type' => 'text'],
+                'note' => ['field' => 'note', 'type' => 'text'],
+            ],
+        );
+        $payables = Payable::query()->with('party:id,name')->where('user_id', $userId)->orderByDesc('id')->get();
+        $accounts = OpeningBalance::query()->with('bank:id,bank_name,bank_id')->where('user_id', $userId)->orderBy('name')->get();
 
-        $payments = Payment::with([
-            'payable.party:id,name',
-            'openingBalance:id,legal_number,name'
-        ])
-            ->where('user_id', $userId)
-            ->latest('paid_at')
-            ->paginate(20);
-
-        return view('payment.index', compact('payments'));
+        return view('payment.index', compact('payments', 'payables', 'accounts'));
     }
 
-
-    /**
-     * FORM CREATE
-     */
-    public function create()
+    public function create(Request $request)
     {
-        $userId = Auth::id();
-
-        $payables = Payable::with('party:id,name')
-            ->where('user_id', $userId)
-            ->orderByDesc('id')
-            ->get();
-
-        $accounts = OpeningBalance::where('user_id', $userId)
-            ->orderBy('name')
-            ->get();
+        $payables = Payable::query()->with('party:id,name')->where('user_id', $request->user()->id)
+            ->orderByDesc('id')->get()->filter(fn (Payable $item) => $item->outstanding_principal > 0);
+        $accounts = OpeningBalance::query()->with('bank:id,bank_name,bank_id')
+            ->where('user_id', $request->user()->id)->orderBy('name')->get();
 
         return view('payment.create', compact('payables', 'accounts'));
     }
 
-
-    /**
-     * STORE NEW PAYMENT
-     */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'payable_id'         => ['required', Rule::exists('payables', 'id')],
-            'opening_balance_id' => ['required', Rule::exists('opening_balances', 'id')],
-            'amount'             => ['required', 'numeric', 'min:1'],
-            'paid_at'            => ['required', 'date'],
-            'note'               => ['nullable', 'string'],
-        ]);
+        $data = $this->validated($request);
+        DB::transaction(function () use ($data, $request) {
+            $payable = Payable::query()->where('user_id', $request->user()->id)
+                ->whereKey($data['payable_id'])->lockForUpdate()->firstOrFail();
+            $this->ensureRemaining($payable, $data['amount']);
+            Payment::create($data + ['user_id' => $request->user()->id]);
+        });
 
-        $payable = Payable::findOrFail($validated['payable_id']);
-
-        // Cegah overpayment
-        if ($validated['amount'] > $payable->outstanding_principal) {
-            return back()->withErrors([
-                'amount' => 'Jumlah pembayaran melebihi sisa hutang.'
-            ]);
-        }
-
-        // Create payment → seluruh perhitungan diselesaikan oleh model Payment event
-        Payment::create([
-            'user_id'            => Auth::id(),
-            'payable_id'         => $validated['payable_id'],
-            'opening_balance_id' => $validated['opening_balance_id'],
-            'amount'             => $validated['amount'],
-            'paid_at'            => $validated['paid_at'],
-            'note'               => $validated['note'],
-        ]);
-
-        return redirect()
-            ->route('payment.index')
-            ->with('status', 'Pembayaran Hutang berhasil disimpan.');
+        return redirect()->route('payment.index')->with('status', 'Pembayaran utang tercatat sebagai HK.');
     }
 
-
-    /**
-     * FORM EDIT
-     */
-    public function edit(Payment $payment)
+    public function edit(Request $request, Payment $payment)
     {
-        $this->authorizeOwner($payment);
-
-        $userId = Auth::id();
-
-        $payables = Payable::where('user_id', $userId)->orderByDesc('id')->get();
-        $accounts = OpeningBalance::where('user_id', $userId)->orderBy('name')->get();
+        $this->authorizeOwner($request, $payment);
+        $payables = Payable::query()->with('party:id,name')->where('user_id', $request->user()->id)->orderByDesc('id')->get();
+        $accounts = OpeningBalance::query()->with('bank:id,bank_name,bank_id')
+            ->where('user_id', $request->user()->id)->orderBy('name')->get();
 
         return view('payment.edit', compact('payment', 'payables', 'accounts'));
     }
 
-
-    /**
-     * UPDATE PAYMENT
-     */
     public function update(Request $request, Payment $payment)
     {
-        $this->authorizeOwner($payment);
+        $this->authorizeOwner($request, $payment);
+        $data = $this->validated($request);
+        DB::transaction(function () use ($data, $request, $payment) {
+            $current = Payment::whereKey($payment->id)->where('user_id', $request->user()->id)->lockForUpdate()->firstOrFail();
+            $ids = array_unique([(int) $current->payable_id, (int) $data['payable_id']]);
+            sort($ids);
+            $payables = Payable::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $target = $payables->get((int) $data['payable_id']);
+            if (! $target || (int) $target->user_id !== (int) $request->user()->id) abort(404);
+            $this->ensureRemaining($target, $data['amount'], $current->id);
+            $current->update($data);
+        });
 
-        $validated = $request->validate([
-            'payable_id'         => ['required', Rule::exists('payables', 'id')],
-            'opening_balance_id' => ['required', Rule::exists('opening_balances', 'id')],
-            'amount'             => ['required', 'numeric', 'min:1'],
-            'paid_at'            => ['required', 'date'],
-            'note'               => ['nullable', 'string'],
-        ]);
-
-        $payable = Payable::findOrFail($validated['payable_id']);
-
-        // Hitung outstanding setelah mengembalikan payment lama dulu
-        $outstandingAfterRestore =
-            $payable->outstanding_principal + $payment->amount;
-
-        if ($validated['amount'] > $outstandingAfterRestore) {
-            return back()->withErrors([
-                'amount' => 'Jumlah pembayaran melebihi sisa hutang.'
-            ]);
-        }
-
-        $payment->update([
-            'payable_id'         => $validated['payable_id'],
-            'opening_balance_id' => $validated['opening_balance_id'],
-            'amount'             => $validated['amount'],
-            'paid_at'            => $validated['paid_at'],
-            'note'               => $validated['note'],
-        ]);
-
-        return redirect()
-            ->route('payment.index')
-            ->with('status', 'Pembayaran Hutang berhasil diperbarui.');
+        return redirect()->route('payment.index')->with('status', 'Pembayaran utang dan jurnal HK diperbarui.');
     }
 
-
-    /**
-     * DELETE PAYMENT
-     */
-    public function destroy(Payment $payment)
+    public function destroy(Request $request, Payment $payment)
     {
-        $this->authorizeOwner($payment);
+        $this->authorizeOwner($request, $payment);
+        DB::transaction(function () use ($request, $payment) {
+            $current = Payment::whereKey($payment->id)->where('user_id', $request->user()->id)->lockForUpdate()->firstOrFail();
+            Payable::whereKey($current->payable_id)->lockForUpdate()->first();
+            $current->delete();
+        });
 
-        $payment->delete();
-
-        return redirect()
-            ->route('payment.index')
-            ->with('status', 'Pembayaran Hutang berhasil dihapus.');
+        return redirect()->route('payment.index')->with('status', 'Pembayaran utang dihapus dan saldo diperbarui.');
     }
 
-
-    /**
-     * Proteksi owner
-     */
-    protected function authorizeOwner(Payment $payment): void
+    private function validated(Request $request): array
     {
-        if ($payment->user_id !== Auth::id()) {
-            abort(403);
+        $userId = $request->user()->id;
+        return $request->validate([
+            'payable_id' => ['required', Rule::exists('payables', 'id')->where(fn ($query) =>
+                $query->where('user_id', $userId)->whereNull('deleted_at'))],
+            'opening_balance_id' => ['required', Rule::exists('opening_balances', 'id')->where('user_id', (string) $userId)],
+            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999.99'],
+            'paid_at' => ['required', 'date'],
+            'reference' => ['nullable', 'string', 'max:255'],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ]);
+    }
+
+    private function ensureRemaining(Payable $payable, mixed $amount, ?int $excludePaymentId = null): void
+    {
+        $paid = Payment::query()->where('payable_id', $payable->id)
+            ->when($excludePaymentId, fn ($query) => $query->where('id', '!=', $excludePaymentId))->sum('amount');
+        $remainingCents = (int) round(((float) $payable->loan_amount - (float) $paid) * 100);
+        $amountCents = (int) round((float) $amount * 100);
+        if ($amountCents > $remainingCents) {
+            throw ValidationException::withMessages(['amount' => 'Jumlah pembayaran melebihi sisa utang.']);
         }
+    }
+
+    private function authorizeOwner(Request $request, Payment $payment): void
+    {
+        if ((int) $payment->user_id !== (int) $request->user()->id) abort(403);
     }
 }

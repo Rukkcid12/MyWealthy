@@ -18,8 +18,8 @@ class Creditur extends Model
         'notes',
     ];
 
-    public function incomes(): HasMany
+    public function payables(): HasMany
     {
-        return $this->hasMany(Income::class, 'phone');
+        return $this->hasMany(Payable::class, 'creditor_party_id')->withTrashed();
     }
 }

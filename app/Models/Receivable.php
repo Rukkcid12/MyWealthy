@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Support\CurrentAmount;
 
 class Receivable extends Model
 {
@@ -56,40 +55,9 @@ class Receivable extends Model
     // Di dalam Receivable.php
     public function getOutstandingPrincipalAttribute(): float
     {
-        // Jika Anda mencatat total pembayaran di kolom 'payment_amount' pada tabel receivables
-        $paid = (float) $this->payment_amount;
-
-        // Jika Anda tidak menggunakan payment_amount di model dan hanya mengandalkan Pemasukan:
-        // $paid = 0.0; 
-
-        return round((float) $this->loan_amount - $paid, 2);
+        return $this->remaining_amount;
     }
 
-    /* =========================================================
-       MODEL EVENTS (Recalculate saldo)
-       ========================================================= */
-    protected static function booted()
-    {
-        $recalc = function (self $model): void {
-            if ($model->opening_balance_id) {
-                CurrentAmount::sync((int) $model->opening_balance_id);
-            }
-        };
-
-        static::created($recalc);
-        static::deleted($recalc);
-
-        static::updated(function (self $model) use ($recalc) {
-            if ($model->wasChanged('opening_balance_id')) {
-                $originalId = $model->getOriginal('opening_balance_id');
-                if ($originalId) {
-                    CurrentAmount::sync((int) $originalId);
-                }
-            }
-
-            $recalc($model);
-        });
-    }
 
     public function cashReceipts(): HasMany
     {
@@ -98,14 +66,7 @@ class Receivable extends Model
 
     public function getPaidAmountAttribute(): float
     {
-        // 1) Total pembayaran yang tercatat di kolom payment_amount
-        $manualPaid = (float) $this->payment_amount;
-
-        // 2) Total pembayaran yang tercatat di tabel cash_receipts
-        $fromReceipts = (float) $this->cashReceipts()->sum('amount');
-
-        // Total semua pembayaran
-        return round($manualPaid + $fromReceipts, 2);
+        return round((float) $this->cashReceipts()->sum('amount'), 2);
     }
 
     // Sisa piutang = nilai piutang - yang sudah dibayar
@@ -119,5 +80,13 @@ class Receivable extends Model
     public function getIsSettledAttribute(): bool
     {
         return $this->remaining_amount <= 0.00001;
+    }
+
+    public function refreshSettlement(): void
+    {
+        $paid = $this->paid_amount;
+        $this->payment_amount = $paid;
+        $this->status = $paid <= 0 ? 'pending' : ($paid < (float) $this->loan_amount ? 'partial' : 'paid');
+        $this->saveQuietly();
     }
 }

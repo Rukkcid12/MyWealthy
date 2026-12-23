@@ -18,8 +18,8 @@ class Debitur extends Model
         'notes',
     ];
 
-    public function incomes(): HasMany
+    public function receivables(): HasMany
     {
-        return $this->hasMany(Income::class, 'phone');
+        return $this->hasMany(Receivable::class, 'debtor_party_id')->withTrashed();
     }
 }

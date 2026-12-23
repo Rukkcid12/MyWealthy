@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use App\Support\CurrentAmount;
 use App\Support\DataGrid;
 
 class IncomeController extends Controller
@@ -144,8 +143,6 @@ class IncomeController extends Controller
             ]);
         });
 
-        CurrentAmount::sync((int)$validated['opening_balance_id']); // ground truth
-
         return to_route('pemasukan.transaksi.index', ['tab' => 'history'])->with('status', 'Transaksi pemasukan berhasil disimpan.');
     }
 
@@ -172,7 +169,6 @@ class IncomeController extends Controller
             return back()->withInput()->withErrors(['formatted_amount' => 'Jumlah harus lebih dari 0.']);
         }
 
-        $oldId = (int)$income->opening_balance_id;
         $newId = (int)$validated['opening_balance_id'];
         $newAccount = OpeningBalance::where('user_id', $userId)->findOrFail($newId, ['bank_id']);
 
@@ -183,8 +179,6 @@ class IncomeController extends Controller
 
         DB::transaction(fn() => $income->update($updateData));
 
-        CurrentAmount::syncMany([$oldId, $newId]);
-
         return back()->with('status', 'Transaksi pemasukan berhasil diperbarui.');
     }
 
@@ -192,11 +186,7 @@ class IncomeController extends Controller
     {
         $userId = Auth::id();
         $income = Income::where('user_id', $userId)->findOrFail($id);
-        $accountId = (int)$income->opening_balance_id;
-
         DB::transaction(fn() => $income->delete());
-
-        CurrentAmount::sync($accountId);
 
         return back()->with('status', 'Transaksi pemasukan berhasil dihapus.');
     }

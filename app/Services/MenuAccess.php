@@ -79,11 +79,11 @@ class MenuAccess
             foreach ($items as [$icon,$label,$target]) {
                 if (is_array($target)) {
                     $links = [];
-                    foreach ($target as $label => $route) {
+                    foreach ($target as $linkLabel => $route) {
                         if (isset($this->menus[$route])) {
                             $links[$route] = $this->menus[$route];
                         } elseif ($this->admin && $route === 'users.index') {
-                            $links[$route] = (object) ['route' => $route, 'label' => $label, 'position' => 0];
+                            $links[$route] = (object) ['route' => $route, 'label' => $linkLabel, 'position' => 0];
                         }
                     }
                     if (! $links) {

@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use App\Support\CurrentAmount;
 use App\Support\DataGrid;
 
 class FundTransferController extends Controller
@@ -101,19 +100,14 @@ class FundTransferController extends Controller
             'transaction_date'        => ['required', 'date'],
             'description'             => ['nullable', 'string'],
         ]);
-        FundTransfer::create([
+        DB::transaction(fn () => FundTransfer::create([
             'user_id'                 => Auth::id(),
             'from_opening_balance_id' => $validated['from_opening_balance_id'],
             'to_opening_balance_id'   => $validated['to_opening_balance_id'],
             'transaction_date'        => $validated['transaction_date'],
             'amount'                  => $validated['amount_raw'],
             'description'             => $validated['description'] ?? null,
-        ]);
-
-        CurrentAmount::syncMany([
-            $validated['from_opening_balance_id'],
-            $validated['to_opening_balance_id'],
-        ]);
+        ]));
 
         return redirect()->route('pindah-dana.create', ['tab' => 'history'])
             ->with('status', 'Pindah dana berhasil dicatat.');
@@ -158,8 +152,6 @@ class FundTransferController extends Controller
         ]);
 
         $ft = FundTransfer::findOrFail($id);
-        $oldAccountIds = [$ft->from_opening_balance_id, $ft->to_opening_balance_id];
-
         DB::transaction(function () use ($ft, $validated) {
             $ft->update([
                 'from_opening_balance_id' => $validated['from_opening_balance_id'],
@@ -169,9 +161,6 @@ class FundTransferController extends Controller
                 'description'             => $validated['description'] ?? null,
             ]);
         });
-
-        // Perubahan akun memengaruhi akun lama dan akun baru.
-        CurrentAmount::syncMany([...$oldAccountIds, $validated['from_opening_balance_id'], $validated['to_opening_balance_id']]);
 
         return redirect()->route('pindah-dana.create', ['tab' => 'history'])->with('status', 'Perubahan transfer tersimpan.');
     }
@@ -183,16 +172,7 @@ class FundTransferController extends Controller
         // 1. Cari transaksi berdasarkan ID dan user_id
         $fundTransfer = FundTransfer::where('user_id', $userId)->findOrFail($id);
 
-        // 2. Ambil ID akun yang terlibat sebelum dihapus
-        $fromId = (int)$fundTransfer->from_opening_balance_id;
-        $toId   = (int)$fundTransfer->to_opening_balance_id;
-
-        // 3. Eksekusi penghapusan di dalam transaksi database
         DB::transaction(fn() => $fundTransfer->delete());
-
-        // 4. Hitung ulang saldo kedua akun (CurrentAmount::syncMany)
-        // Recalc ini akan mengembalikan saldo kedua akun ke kondisi sebelum transfer
-        CurrentAmount::syncMany([$fromId, $toId]);
 
         return back()->with('status', 'Transaksi pindah dana berhasil dihapus dan saldo akun telah dikoreksi.');
     }

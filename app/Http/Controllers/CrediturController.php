@@ -3,77 +3,67 @@
 namespace App\Http\Controllers;
 
 use App\Models\Creditur;
+use App\Support\DataGrid;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 
 class CrediturController extends Controller
 {
     public function index(Request $request)
     {
-        $q = trim((string) $request->get('q', ''));
+        $creditur = DataGrid::paginate(
+            Creditur::query(),
+            $request,
+            ['name', 'email', 'phone', 'relation'],
+            [],
+            [
+                'name' => fn ($query) => $query->orderBy('name')->orderBy('id'),
+                'newest' => fn ($query) => $query->orderByDesc('id'),
+            ],
+            'name',
+            gridColumns: [
+                'name' => ['field' => 'name', 'type' => 'text'],
+                'phone' => ['field' => 'phone', 'type' => 'text'],
+                'email' => ['field' => 'email', 'type' => 'text'],
+                'relation' => ['field' => 'relation', 'type' => 'text'],
+            ],
+        );
 
-        $creditur = Creditur::query()
-            ->when($q !== '', function ($qq) use ($q) {
-                $qq->where(function ($sub) use ($q) {
-                    $sub->where('name', 'like', "%{$q}%")
-                        ->orWhere('email', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('name')
-            ->paginate(20)
-            ->withQueryString();
-
-        return view('creditur.index', [
-            'creditur' => $creditur,
-            'q'     => $q,
-        ]);
+        return view('creditur.index', compact('creditur'));
     }
 
     public function store(Request $request)
     {
-        // 1. Validasi Input (sesuai name di index.blade.php)
-        $data = $request->validate([
-            'name'      => ['required', 'string', 'max:150'],
-            'email'     => ['nullable', 'string', 'max:100'],
-            'phone'     => ['nullable', 'string', 'max:50'],
-            'relation'  => ['nullable', 'string', 'max:100'],
-            'notes'     => ['nullable', 'string', 'max:100'],
-        ]);
+        Creditur::create($this->validated($request));
 
-        // 2. Tambahkan User ID (Karena di migration wajib diisi)
-        $data['user_id'] = Auth::id();
-
-        // 3. Simpan
-        Creditur::create($data);
-
-        return back()->with('success', 'Data Creditur berhasil ditambahkan.');
+        return back()->with('status', 'Kreditur berhasil ditambahkan.');
     }
 
     public function update(Request $request, Creditur $creditur)
     {
-        $validated = $request->validate([
-            'name'     => ['required', 'string', 'max:150'],
-            'phone'    => ['nullable', 'string', 'max:50'],
-            'email'    => ['nullable', 'string', 'max:100'],
-            'relation' => ['required', 'string', 'max:50'],
-            'notes'    => ['nullable', 'string'],
-        ]);
+        $creditur->update($this->validated($request));
 
-        // Kita tidak update user_id agar tetap milik pembuat awal
-        $creditur->update($validated);
-
-        return back()->with('success', 'Data Creditur diperbarui.');
+        return back()->with('status', 'Kreditur berhasil diperbarui.');
     }
 
     public function destroy(Creditur $creditur)
     {
-        if ($creditur->incomes()->exists()) {
-            return back()->withErrors('Gagal hapus: Creditur ini sudah dipakai dalam transaksi pemasukan.');
+        if ($creditur->payables()->exists()) {
+            return back()->withErrors('Kreditur sudah dipakai pada transaksi utang dan tidak dapat dihapus.');
         }
 
         $creditur->delete();
 
-        return back()->with('success', 'Cash/Bank dihapus.');
+        return back()->with('status', 'Kreditur berhasil dihapus.');
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'relation' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
     }
 }

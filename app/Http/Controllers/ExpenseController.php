@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use App\Support\CurrentAmount;
 use App\Support\DataGrid;
 
 class ExpenseController extends Controller
@@ -140,9 +139,6 @@ class ExpenseController extends Controller
             ]);
         });
 
-        // Ground truth: hitung ulang saldo akun
-        CurrentAmount::sync((int)$validated['opening_balance_id']);
-
         return to_route('pengeluaran.transaksi.index', ['tab' => 'history'])->with('status', 'Transaksi pengeluaran berhasil disimpan.');
     }
 
@@ -172,7 +168,6 @@ class ExpenseController extends Controller
             return back()->withInput()->withErrors(['formatted_amount' => 'Jumlah harus lebih dari 0.']);
         }
 
-        $oldId = (int)$expense->opening_balance_id;
         $newId = (int)$validated['opening_balance_id'];
         $newAccount = OpeningBalance::where('user_id', $userId)->findOrFail($newId, ['bank_id']);
 
@@ -182,9 +177,6 @@ class ExpenseController extends Controller
         $updateData['bank_id'] = $newAccount->bank_id;
 
         DB::transaction(fn() => $expense->update($updateData));
-
-        // Sinkron akun lama & baru (kalau pindah akun)
-        CurrentAmount::syncMany([$oldId, $newId]);
 
         return back()->with('status', 'Transaksi pengeluaran berhasil diperbarui.');
     }
@@ -196,11 +188,7 @@ class ExpenseController extends Controller
     {
         $userId = Auth::id();
         $expense = Expense::where('user_id', $userId)->findOrFail($id);
-        $accountId = (int)$expense->opening_balance_id;
-
         DB::transaction(fn() => $expense->delete());
-
-        CurrentAmount::sync($accountId);
 
         return back()->with('status', 'Transaksi pengeluaran berhasil dihapus.');
     }

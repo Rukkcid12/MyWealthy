@@ -4,19 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\IncomeType;
 use Illuminate\Http\Request;
-// Hapus 'use Auth' karena tidak lagi digunakan
-// use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule; // Tambahkan Rule untuk validasi
+use Illuminate\Validation\Rule;
 use App\Support\DataGrid;
 
 class IncomeTypeController extends Controller
 {
-    // --- PERUBAHAN: Hapus constructor yang memanggil authorizeResource ---
-    // public function __construct()
-    // {
-    //     $this->authorizeResource(IncomeType::class, 'income_type');
-    // }
-
     public function index(Request $request)
     {
         $incomeTypes = DataGrid::paginate(
@@ -70,9 +62,6 @@ class IncomeTypeController extends Controller
 
     public function destroy(IncomeType $income_type)
     {
-        // --- PERUBAHAN: Hapus otorisasi jika tidak diperlukan lagi ---
-        // $this->authorize('delete', $income_type);
-
         // Tambahkan validasi agar tidak bisa dihapus jika sudah terpakai
         if ($income_type->has('incomes') && $income_type->incomes()->count() > 0) {
             return back()->withErrors('Jenis pemasukan tidak dapat dihapus karena sudah digunakan dalam transaksi.');

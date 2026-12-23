@@ -3,73 +3,67 @@
 namespace App\Http\Controllers;
 
 use App\Models\Debitur;
+use App\Support\DataGrid;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class DebiturController extends Controller
 {
     public function index(Request $request)
     {
-        $q = trim((string) $request->get('q', ''));
+        $debitur = DataGrid::paginate(
+            Debitur::query(),
+            $request,
+            ['name', 'email', 'phone', 'relation'],
+            [],
+            [
+                'name' => fn ($query) => $query->orderBy('name')->orderBy('id'),
+                'newest' => fn ($query) => $query->orderByDesc('id'),
+            ],
+            'name',
+            gridColumns: [
+                'name' => ['field' => 'name', 'type' => 'text'],
+                'phone' => ['field' => 'phone', 'type' => 'text'],
+                'email' => ['field' => 'email', 'type' => 'text'],
+                'relation' => ['field' => 'relation', 'type' => 'text'],
+            ],
+        );
 
-        $debitur = Debitur::query()
-            ->when($q !== '', function ($qq) use ($q) {
-                $qq->where(function ($sub) use ($q) {
-                    $sub->where('name', 'like', "%{$q}%")
-                        ->orWhere('email', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('name')
-            ->paginate(20)
-            ->withQueryString();
-
-        return view('debitur.index', [
-            'debitur' => $debitur,
-            'q'     => $q,
-        ]);
+        return view('debitur.index', compact('debitur'));
     }
 
     public function store(Request $request)
     {
-        // 1. Validasi Input, TAMBAH field 'relation'
-        $data = $request->validate([
-            'name'     => ['required', 'string', 'max:150'],
-            'email'    => ['nullable', 'string', 'max:100'],
-            'phone'    => ['nullable', 'string', 'max:50'],
-            'relation' => ['required', 'string', 'max:50'],
-            'notes'    => ['nullable', 'string'],
-        ]);
+        Debitur::create($this->validated($request));
 
-        // 2. Tambahkan User ID
-        $data['user_id'] = Auth::id();
-
-        // 3. Simpan
-        Debitur::create($data);
-
-        return back()->with('success', 'Data Debitur berhasil ditambahkan.');
+        return back()->with('status', 'Debitur berhasil ditambahkan.');
     }
 
     public function update(Request $request, Debitur $debitur)
     {
-        $validated = $request->validate([
-            'name'     => ['required', 'string', 'max:150'],
-            'phone'    => ['nullable', 'string', 'max:50'],
-            'email'    => ['nullable', 'string', 'max:100'],
-            'relation' => ['required', 'string', 'max:50'],
-            'notes'    => ['nullable', 'string'],
-        ]);
+        $debitur->update($this->validated($request));
 
-        $debitur->update($validated);
-
-        return back()->with('success', 'Data Debitur diperbarui.');
+        return back()->with('status', 'Debitur berhasil diperbarui.');
     }
 
     public function destroy(Debitur $debitur)
     {
-        if ($debitur->incomes()->exists()) {
-            return back()->withErrors('Gagal hapus: Debitur ini sudah dipakai dalam transaksi pemasukan.');
+        if ($debitur->receivables()->exists()) {
+            return back()->withErrors('Debitur sudah dipakai pada transaksi piutang dan tidak dapat dihapus.');
         }
+
         $debitur->delete();
-        return back()->with('success', 'Data Debitur dihapus.');
+
+        return back()->with('status', 'Debitur berhasil dihapus.');
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'relation' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
     }
 }

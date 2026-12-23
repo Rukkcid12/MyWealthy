@@ -15,6 +15,7 @@ use App\Models\Income;
 use App\Models\Expense;
 use App\Models\Budget;
 use App\Models\Receivable;
+use App\Models\Payable;
 
 class DashboardController extends Controller
 {
@@ -102,39 +103,11 @@ class DashboardController extends Controller
             ->value('total_outstanding');
         
         $assetsReceivable = $assetsReceivable ?? 0;
-        $candidateDebtTables = ['payables', 'debts', 'hutang', 'loans', 'borrowings'];
-        $debtTable = null;
-        foreach ($candidateDebtTables as $t) {
-            if (Schema::hasTable($t)) {
-                $debtTable = $t;
-                break;
-            }
-        }
-        $totalDebt = 0.0;
-        if ($debtTable) {
-            $amountCol = null;
-            foreach (['loan_amount', 'amount', 'nominal', 'total', 'nilai'] as $c) {
-                if (Schema::hasColumn($debtTable, $c)) {
-                    $amountCol = $c;
-                    break;
-                }
-            }
-            if ($amountCol) {
-                $debtQ = DB::table($debtTable);
-                if ($uid !== 'all') {
-                    if (Schema::hasColumn($debtTable, 'user_id')) {
-                        $debtQ->where('user_id', $uid);
-                    } elseif (Schema::hasColumn($debtTable, 'owner_id')) {
-                        $debtQ->where('owner_id', $uid);
-                    }
-                }
-                if (Schema::hasColumn($debtTable, 'status')) {
-                    $activeStatuses = ['aktif', 'active', 'open', 'running', 'unpaid', 'outstanding'];
-                    $debtQ->whereIn('status', $activeStatuses);
-                }
-                $totalDebt = (float) $debtQ->sum($amountCol);
-            }
-        }
+        $debtQ = Payable::withoutGlobalScopes()->when($uid !== 'all', fn ($q) => $q->where('user_id', $uid))
+            ->whereNull('deleted_at');
+        $totalDebt = (float) $debtQ
+            ->selectRaw('SUM(CASE WHEN loan_amount > COALESCE(payment_amount, 0) THEN loan_amount - COALESCE(payment_amount, 0) ELSE 0 END) as total_outstanding')
+            ->value('total_outstanding');
         $netWorth = $assetsCash + $assetsReceivable - $totalDebt;
 
         // ==========================================================

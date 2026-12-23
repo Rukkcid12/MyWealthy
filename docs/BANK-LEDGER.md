@@ -18,11 +18,16 @@ Satu baris mewakili satu dampak pada satu akun. Kolom `bank_id`, `bank_name`, `a
 
 `PK` dipakai untuk Penyesuaian Kurang; Piutang menggunakan `PG`.
 
+Pembayaran utang dibuat melalui menu Pembayaran Utang dan menghasilkan `HK` (kas keluar). Penerimaan piutang dibuat melalui menu Penerimaan Piutang dan menghasilkan `PM` (kas masuk). Setiap pembayaran terikat pada satu utang/piutang dan satu akun bank milik pengguna. Jumlah kumulatif pembayaran aktif tidak boleh melewati pokok. Mengubah tanggal, nominal, akun, atau tagihan akan membangun ulang jurnal akun lama dan baru serta status tagihan. Menghapus pembayaran membalik dampaknya pada saldo dan sisa tagihan. Utang/piutang yang masih memiliki pembayaran aktif tidak dapat dihapus.
+
 ## `bank_balance`
 
 Satu baris per akun per bulan. `opening_amount` adalah saldo akhir bulan sebelumnya ditambah baris SA jika saldo awal terjadi pada bulan itu. `incoming_amount` dan `outgoing_amount` adalah jumlah transaksi positif dan negatif selain SA; keduanya disimpan sebagai angka positif. `closing_amount = opening_amount + incoming_amount - outgoing_amount`. Bulan tanpa transaksi tetap memiliki baris hingga bulan berjalan agar saldo dapat dibaca terus menerus. Perubahan pada transaksi lama membangun ulang bulan setelahnya.
 
 ## Pemeliharaan
+
+Sinkronisasi otomatis dipicu dari observer model sumber transaksi (`OpeningBalance`, `Income`, `Expense`, `BalanceAdjustment`, `FundTransfer`, `Payable`, `Receivable`, `Payment`, dan `CashReceipt`). Observer mengirim akun yang terdampak ke `CurrentAmount::syncMany`, lalu `BankLedger` membangun ulang `bank_tran`, `bank_balance`, dan saldo terkini akun. Perubahan nama/nomor bank dan nama pemilik juga menyegarkan identitas di jurnal melalui observer `CashBank` dan `User`. Controller tidak menghitung atau menyinkronkan jurnal lagi.
+Jika satu perubahan memengaruhi beberapa akun, `syncMany` membangun ulang semuanya dalam satu transaksi database; kegagalan pada satu akun membatalkan pembaruan proyeksi akun lain.
 
 Tabel transaksi sumber tetap dipakai oleh form yang ada. `bank_tran` adalah proyeksi jurnal yang dapat direkonsiliasi, sedangkan `bank_balance` adalah ringkasan turunan; jangan mengedit kedua tabel tersebut secara manual. Migrasi membuat struktur tabel. Untuk impor atau perubahan data langsung di database, jalankan:
 

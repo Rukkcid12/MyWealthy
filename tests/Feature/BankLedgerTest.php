@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\CashBank;
+use App\Models\Expense;
+use App\Models\FundTransfer;
+use App\Models\Income;
 use App\Models\OpeningBalance;
 use App\Models\User;
 use App\Support\CurrentAmount;
@@ -131,5 +134,103 @@ class BankLedgerTest extends TestCase
         $this->assertEquals(23, $account->fresh()->current_amount);
         $this->assertEquals(120, $sameOwner->fresh()->current_amount);
         $this->assertEquals(57, $otherOwner->fresh()->current_amount);
+    }
+
+    public function test_observers_rebuild_each_affected_account_once_and_restore_soft_deleted_sources(): void
+    {
+        $owner = User::create(['name' => 'Sari', 'email' => 'observer-sari@example.test', 'password' => 'password']);
+        $first = $this->account($owner, 'Bank Pertama', 0);
+        $second = $this->account($owner, 'Bank Kedua', 5);
+        $rebuilds = [];
+        DB::listen(function ($query) use (&$rebuilds) {
+            if (str_starts_with(strtolower(trim($query->sql)), 'delete from "bank_balance"')) {
+                $rebuilds[] = (int) ($query->bindings[0] ?? 0);
+            }
+        });
+
+        $income = Income::create([
+            'user_id' => (string) $owner->id, 'opening_balance_id' => (string) $first->id,
+            'bank_id' => (string) $first->bank_id, 'income_type_id' => '1',
+            'transaction_date' => '2026-01-10', 'amount' => 10, 'description' => 'Masuk',
+        ]);
+        $this->assertSame([$first->id], $rebuilds);
+        $rebuilds = [];
+        $income->update(['opening_balance_id' => (string) $second->id, 'bank_id' => (string) $second->bank_id]);
+        $this->assertSame([$first->id, $second->id], $rebuilds);
+        $this->assertEquals(0, $first->fresh()->current_amount);
+        $this->assertEquals(15, $second->fresh()->current_amount);
+
+        $rebuilds = [];
+        $income->delete();
+        $this->assertSame([$second->id], $rebuilds);
+        $this->assertEquals(5, $second->fresh()->current_amount);
+        $rebuilds = [];
+        $income->restore();
+        $this->assertSame([$second->id], $rebuilds);
+        $this->assertEquals(15, $second->fresh()->current_amount);
+
+        $rebuilds = [];
+        Expense::create([
+            'user_id' => (string) $owner->id, 'opening_balance_id' => (string) $second->id,
+            'bank_id' => (string) $second->bank_id, 'expense_type_id' => '1',
+            'transaction_date' => '2026-01-11', 'amount' => 3, 'description' => 'Keluar',
+        ]);
+        $this->assertSame([$second->id], $rebuilds);
+        $this->assertEquals(12, $second->fresh()->current_amount);
+
+        $rebuilds = [];
+        FundTransfer::create([
+            'user_id' => (string) $owner->id, 'from_opening_balance_id' => (string) $second->id,
+            'to_opening_balance_id' => (string) $first->id, 'transaction_date' => '2026-01-12',
+            'amount' => 2, 'description' => 'Pindah',
+        ]);
+        $this->assertSame([$first->id, $second->id], $rebuilds);
+        $this->assertEquals(2, $first->fresh()->current_amount);
+        $this->assertEquals(10, $second->fresh()->current_amount);
+    }
+
+    public function test_bank_and_owner_changes_refresh_ledger_identity(): void
+    {
+        $owner = User::create(['name' => 'Sari', 'email' => 'ledger-identity@example.test', 'password' => 'password']);
+        $account = $this->account($owner, 'Bank Lama', 20);
+        CashBank::findOrFail($account->bank_id)->update(['bank_name' => 'Bank Baru', 'bank_id' => '98765']);
+        $this->assertSame('Bank Baru', $account->fresh()->name);
+        $this->assertDatabaseHas('bank_tran', [
+            'opening_balance_id' => $account->id, 'bank_name' => 'Bank Baru', 'account_number' => '98765',
+        ]);
+
+        $owner->update(['name' => 'Sari Baru']);
+        $this->assertDatabaseHas('bank_tran', [
+            'opening_balance_id' => $account->id, 'owner_name' => 'Sari Baru',
+        ]);
+    }
+
+    public function test_sync_many_rolls_back_all_accounts_when_one_rebuild_fails(): void
+    {
+        $owner = User::create(['name' => 'Sari', 'email' => 'ledger-atomic@example.test', 'password' => 'password']);
+        $first = $this->account($owner, 'Bank Pertama', 100);
+        $second = $this->account($owner, 'Bank Kedua', 50);
+        $income = $this->insert('incomes', [
+            'user_id' => (string) $owner->id, 'opening_balance_id' => (string) $first->id,
+            'bank_id' => (string) $first->bank_id, 'income_type_id' => '1',
+            'transaction_date' => '2026-01-10', 'amount' => 10, 'description' => 'Masuk',
+        ]);
+        $this->insert('incomes', [
+            'user_id' => (string) $owner->id, 'opening_balance_id' => (string) $second->id,
+            'bank_id' => (string) $second->bank_id, 'income_type_id' => '1',
+            'transaction_date' => 'tanggal-rusak', 'amount' => 5, 'description' => 'Tanggal tidak valid',
+        ]);
+
+        $failed = false;
+        try {
+            CurrentAmount::syncMany([$first->id, $second->id]);
+        } catch (\Throwable) {
+            $failed = true;
+        }
+
+        $this->assertTrue($failed);
+        $this->assertDatabaseMissing('bank_tran', ['opening_balance_id' => $first->id, 'source_table' => 'incomes', 'source_id' => $income]);
+        $this->assertEquals(100, $first->fresh()->current_amount);
+        $this->assertEquals(50, $second->fresh()->current_amount);
     }
 }

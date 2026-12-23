@@ -3,12 +3,12 @@ $groups = [
  'Utama'=>[
  ['grid','Dashboard','dashboard'],['pie-chart','Anggaran','anggaran.index']],
  'Transaksi'=>[
- ['arrow-down-left-circle','Pemasukan','pemasukan.transaksi.index'],['arrow-up-right-circle','Pengeluaran','pengeluaran.transaksi.index'],['arrow-left-right','Pindah Dana','pindah-dana.create'],['gift','Hadiah','gifts.index']],
- 'Pengelolaan'=>[
+ ['wallet','Saldo Awal','saldo.awal.index'],['layers','Penyesuaian Saldo','saldo.penyesuaian.index'],['arrow-down-left-circle','Pemasukan','pemasukan.transaksi.index'],['arrow-up-right-circle','Pengeluaran','pengeluaran.transaksi.index'],['arrow-left-right','Pindah Dana','pindah-dana.create'],['gift','Hadiah','gifts.index'],
  ['journal-text','Utang & Piutang',[
- 'Utang'=>'hp.payables.index','Piutang'=>'hp.receivables.index','Pembayaran'=>'payment.index','Penerimaan'=>'cash-receipts.index']],
+ 'Utang'=>'hp.payables.index','Piutang'=>'hp.receivables.index','Pembayaran'=>'payment.index','Penerimaan'=>'cash-receipts.index']]],
+ 'Pengelolaan'=>[
  ['bar-chart-line','Laporan',['Pemasukan'=>'reports.incomes','Pengeluaran'=>'reports.expenses','Mutasi akun'=>'reports.account-mutation']],
- ['database','Data Master',['User Account'=>'users.index','Master Bank'=>'cashbank.index','Saldo awal'=>'saldo.awal.index','Penyesuaian saldo'=>'saldo.penyesuaian.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index','Kreditur'=>'creditur.index','Debitur'=>'debitur.index','Kontak hadiah'=>'gift-people.index']]]
+ ['database','Master Data',['User Account'=>'users.index','Master Bank'=>'cashbank.index','Debitur'=>'debitur.index','Kreditur'=>'creditur.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index','Kontak hadiah'=>'gift-people.index']]]
 ];
 $access = request()->attributes->get('menuAccess') ?? new App\Services\MenuAccess(auth()->user());
 $groups = $access->navigation($groups);
@@ -21,7 +21,7 @@ $groups = $access->navigation($groups);
 <p>{{ $group }}</p>
 @foreach($items as [$icon,$label,$dest])
 @if(is_array($dest))
-<details @if(request()->routeIs(...array_keys($dest))) open @endif>
+<details @if($label === 'Master Data' || request()->routeIs(...array_keys($dest)) || ($label === 'Utang & Piutang' && request()->routeIs('hp.payables.*', 'hp.receivables.*', 'payment.*', 'cash-receipts.*'))) open @endif>
 <summary aria-label="{{ $label }}" title="{{ $label }}"><i class="mw-icon icon-{{ $icon }}"></i>{{ $label }}<i class="mw-icon icon-chevron-down"></i></summary>
 @foreach($dest as $target=>$name)
 <a href="{{ route($target) }}" @if(request()->routeIs($target)) aria-current="page" @endif>{{ $name }}</a>

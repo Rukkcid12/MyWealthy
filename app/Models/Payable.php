@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Support\CurrentAmount;
 
 class Payable extends Model
 {
@@ -65,15 +64,17 @@ class Payable extends Model
     /** Sisa hutang */
     public function getOutstandingPrincipalAttribute(): float
     {
-        return round($this->loan_amount - $this->total_paid, 2);
+        return max(0, round((float) $this->loan_amount - $this->total_paid, 2));
     }
 
     /** Update status */
     public function refreshStatus(): void
     {
-        if ($this->total_paid <= 0) {
+        $paid = $this->total_paid;
+        $this->payment_amount = $paid;
+        if ($paid <= 0) {
             $this->status = 'pending';
-        } elseif ($this->total_paid < $this->loan_amount) {
+        } elseif ($paid < (float) $this->loan_amount) {
             $this->status = 'partial';
         } else {
             $this->status = 'paid';
@@ -83,30 +84,4 @@ class Payable extends Model
     }
 
 
-    /* =========================================================
-       MODEL EVENTS (Trigger Recalc)
-       ========================================================= */
-
-    protected static function booted()
-    {
-        $sync = function (self $model): void {
-            if ($model->opening_balance_id) {
-                CurrentAmount::sync((int) $model->opening_balance_id);
-            }
-        };
-
-        static::created($sync);
-        static::deleted($sync);
-
-        static::updated(function (self $model) use ($sync) {
-            if ($model->wasChanged('opening_balance_id')) {
-                $original = $model->getOriginal('opening_balance_id');
-                if ($original) {
-                    CurrentAmount::sync($original);
-                }
-            }
-
-            $sync($model);
-        });
-    }
 }

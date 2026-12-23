@@ -7,3 +7,7 @@
 5. Saldo awal menghasilkan baris `SA` di `bank_tran`. Semua transaksi berikutnya masuk ke jurnal yang sama dan diringkas per bulan di `bank_balance` (lihat [BANK-LEDGER.md](BANK-LEDGER.md)).
 
 Pemilik bank dapat diubah sebelum bank digunakan. Setelah ada saldo awal atau transaksi, pemilik dikunci agar kepemilikan bank dan saldo tetap sama. Bank yang sudah dipakai tidak dapat dihapus. Daftar Master Bank menggunakan grid bersama dengan pencarian, filter pemilik, kategori, dan pagination 50 baris per halaman.
+
+Folder **Master Data** di sidebar juga memuat Debitur dan Kreditur. Debitur digunakan sebagai pihak pada transaksi Piutang; Kreditur digunakan sebagai pihak pada transaksi Utang. Nama wajib diisi, sedangkan telepon, email, relasi, dan catatan boleh dikosongkan. Nomor telepon disimpan sebagai teks agar awalan `0` tetap utuh. Data pihak yang sudah tercatat pada transaksi tidak dapat dihapus, termasuk jika transaksinya dihapus secara lunak. Kedua daftar memakai pencarian, filter kolom, dan pagination 50 baris per halaman.
+
+**Saldo Awal** dan **Penyesuaian Saldo** berada di kelompok **Transaksi**. Master Bank tetap dibuat terlebih dahulu; saldo awal menghasilkan `SA`, sedangkan penyesuaian tambah dan kurang menghasilkan `PT` dan `PK` dalam jurnal bank.

@@ -8,8 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Model: BalanceAdjustment
  * Menyimpan penyesuaian saldo (plus/minus) untuk OpeningBalance.
- * Setelah create/update/delete, kita recalculates saldo berjalan
- * pada OpeningBalance terkait.
+ * Observer memperbarui jurnal bank dan saldo bulanan setelah perubahan.
  */
 class BalanceAdjustment extends Model
 {
@@ -55,22 +54,4 @@ class BalanceAdjustment extends Model
         return (float) ($this->openingBalance->current_amount ?? 0.0);
     }
 
-    /* ----------------------------------------------------------
-     | Model events
-     | Recalc saldo berjalan setiap ada perubahan data adjustment.
-     |----------------------------------------------------------*/
-    protected static function booted(): void
-    {
-        // Helper supaya tidak mengulang kode di tiap event
-        $recalc = function (self $adj): void {
-            if ($adj->opening_balance_id) {
-                \App\Support\CurrentAmount::sync((int) $adj->opening_balance_id);
-            }
-        };
-
-        static::created($recalc);   // setelah create
-        static::updated($recalc);   // setelah update
-        static::deleted($recalc);   // setelah delete (soft/hard)
-
-    }
 }

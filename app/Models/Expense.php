@@ -28,9 +28,7 @@ class Expense extends Model
         'amount'           => 'decimal:2',
     ];
 
-    /**
-     * Global scope per user + event hooks
-     */
+    /** Global scope and owner assignment. Ledger updates run in ExpenseObserver. */
     protected static function booted(): void
     {
         // Filter data per user login
@@ -44,46 +42,6 @@ class Expense extends Model
             if (Auth::check()) $m->user_id = Auth::id();
         });
 
-        // Recalc saldo akun setelah create
-        static::created(function (self $m) {
-            if ($m->opening_balance_id) {
-                \App\Models\OpeningBalance::recalculateAndSave((int) $m->opening_balance_id);
-            }
-        });
-
-        // Recalc jika pindah akun / update nominal / tanggal
-        static::updated(function (self $m) {
-            $oldId = (int) $m->getOriginal('opening_balance_id');
-            $newId = (int) $m->opening_balance_id;
-
-            if ($oldId && $oldId !== $newId) {
-                \App\Models\OpeningBalance::recalculateAndSave($oldId);
-            }
-            if ($newId) {
-                \App\Models\OpeningBalance::recalculateAndSave($newId);
-            }
-        });
-
-        // Recalc saat soft delete
-        static::deleted(function (self $m) {
-            if ($m->opening_balance_id) {
-                \App\Models\OpeningBalance::recalculateAndSave((int) $m->opening_balance_id);
-            }
-        });
-
-        // Recalc saat restore
-        static::restored(function (self $m) {
-            if ($m->opening_balance_id) {
-                \App\Models\OpeningBalance::recalculateAndSave((int) $m->opening_balance_id);
-            }
-        });
-
-        // Recalc saat force delete
-        static::forceDeleted(function (self $m) {
-            if ($m->opening_balance_id) {
-                \App\Models\OpeningBalance::recalculateAndSave((int) $m->opening_balance_id);
-            }
-        });
     }
 
     /* =========================

@@ -178,8 +178,12 @@ class CurrentAmount
     {
         $ids = array_unique(array_filter(array_map('intval', $accountIds)));
         sort($ids);
-        foreach ($ids as $id) {
-            self::sync((int) $id);
-        }
+        if ($ids === []) return;
+
+        DB::transaction(function () use ($ids): void {
+            foreach ($ids as $id) {
+                self::sync((int) $id);
+            }
+        });
     }
 }
