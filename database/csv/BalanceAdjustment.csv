@@ -1,5 +1,0 @@
-1,2,17,17,KOREKSI INPUTAN SALDO AWAL KAS TUNAI SEPT 25,45906,52000.00,NULL,NOW(),NOW(),plus
-16,1,2,2,Penyesuaian Untuk Modul Piutang,45901,3000000.00,NULL,NOW(),NOW(),plus
-18,1,20,20,Penyesuaian Saldo Awal Google Play salah hitung,45922,28790.00,NULL,NOW(),NOW(),plus
-20,1,19,19,Sepertinya ada double input atau transaksi tidak terdeteksi,45922,20000.00,NULL,NOW(),NOW(),minus
-21,2,17,17,Hasil Uang Celengan,45922,350000.00,NULL,NOW(),NOW(),plus
