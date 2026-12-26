@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Creditur;
+use App\Models\Person;
 use App\Models\OpeningBalance;
 use App\Models\Payable;
 use App\Support\DataGrid;
@@ -23,7 +23,7 @@ class PayableController extends Controller
             $request,
             ['comment', 'party.name', 'openingBalance.name'],
             [
-                'party' => fn ($query, $value) => ctype_digit($value) ? $query->where('creditor_party_id', $value) : null,
+                'party' => fn ($query, $value) => ctype_digit($value) ? $query->where('person_id', $value) : null,
                 'account' => fn ($query, $value) => ctype_digit($value) ? $query->where('opening_balance_id', $value) : null,
                 'status' => fn ($query, $value) => in_array($value, ['pending', 'partial', 'paid'], true) ? $query->where('status', $value) : null,
             ],
@@ -43,7 +43,7 @@ class PayableController extends Controller
                 'comment' => ['field' => 'comment', 'type' => 'text'],
             ],
         );
-        $parties = Creditur::query()->orderBy('name')->get(['id', 'name']);
+        $parties = Person::query()->orderBy('name')->get(['id', 'name']);
         $accounts = OpeningBalance::query()->with('bank:id,bank_name,bank_id')
             ->where('user_id', $userId)->orderBy('name')->get();
         $editing = null;
@@ -70,7 +70,7 @@ class PayableController extends Controller
                 'user_id' => $userId,
                 'opening_balance_id' => $account->id,
                 'bank_id' => $account->bank_id,
-                'creditor_party_id' => $data['creditor_party_id'],
+                'person_id' => $data['person_id'],
                 'transaction_date' => $data['transaction_date'],
                 'loan_amount' => $amount,
                 'payment_amount' => 0,
@@ -100,7 +100,7 @@ class PayableController extends Controller
             $current->update([
                 'opening_balance_id' => $account->id,
                 'bank_id' => $account->bank_id,
-                'creditor_party_id' => $data['creditor_party_id'],
+                'person_id' => $data['person_id'],
                 'transaction_date' => $data['transaction_date'],
                 'loan_amount' => $amount,
                 'due_date' => $data['due_date'],
@@ -146,7 +146,7 @@ class PayableController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
-            'creditor_party_id' => ['required', Rule::exists('crediturs', 'id')],
+            'person_id' => ['required', Rule::exists('people', 'id')],
             'opening_balance_id' => ['required', Rule::exists('opening_balances', 'id')->where('user_id', (string) $request->user()->id)],
             'transaction_date' => ['required', 'date'],
             'formatted_amount' => ['required', 'string', 'max:40'],

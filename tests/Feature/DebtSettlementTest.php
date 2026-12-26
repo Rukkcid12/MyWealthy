@@ -4,8 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CashBank;
 use App\Models\CashReceipt;
-use App\Models\Creditur;
-use App\Models\Debitur;
+use App\Models\Person;
 use App\Models\OpeningBalance;
 use App\Models\Payable;
 use App\Models\Payment;
@@ -53,9 +52,10 @@ class DebtSettlementTest extends TestCase
 
     private function payable(int $amount = 100): Payable
     {
+        $person = Person::firstOrCreate(['name' => 'Kontak awal']);
         return Payable::create([
             'user_id' => $this->owner->id, 'opening_balance_id' => $this->account->id,
-            'bank_id' => $this->account->bank_id, 'creditor_party_id' => '1',
+            'bank_id' => $this->account->bank_id, 'person_id' => $person->id,
             'transaction_date' => '2026-01-02', 'loan_amount' => $amount,
             'payment_amount' => 0, 'due_date' => '2026-12-31', 'status' => 'pending', 'comment' => '',
         ]);
@@ -63,9 +63,10 @@ class DebtSettlementTest extends TestCase
 
     private function receivable(int $amount = 80): Receivable
     {
+        $person = Person::firstOrCreate(['name' => 'Kontak awal']);
         return Receivable::create([
             'user_id' => $this->owner->id, 'opening_balance_id' => $this->account->id,
-            'bank_id' => $this->account->bank_id, 'debtor_party_id' => '1',
+            'bank_id' => $this->account->bank_id, 'person_id' => $person->id,
             'transaction_date' => '2026-01-03', 'loan_amount' => $amount,
             'payment_amount' => 0, 'due_date' => '2026-12-31', 'status' => 'pending', 'comment' => '',
         ]);
@@ -197,8 +198,8 @@ class DebtSettlementTest extends TestCase
     {
         $this->get(route('hp.payables.index'))->assertOk()->assertSee('Lengkapi');
         $this->get(route('hp.receivables.index'))->assertOk()->assertSee('Lengkapi');
-        $creditor = Creditur::create(['name' => 'Kreditur Amanah']);
-        $debtor = Debitur::create(['name' => 'Debitur Sejahtera']);
+        $creditor = Person::create(['name' => 'Kreditur Amanah']);
+        $debtor = Person::create(['name' => 'Debitur Sejahtera']);
         $html = $this->get(route('dashboard'))->assertOk()->getContent();
         preg_match('/<p>Transaksi<\/p>(.*?)<p>Pengelolaan<\/p>/s', $html, $transactionSection);
         $this->assertNotEmpty($transactionSection);
@@ -210,11 +211,11 @@ class DebtSettlementTest extends TestCase
         $this->get(route('hp.payables.index'))->assertOk()->assertSee('Catat transaksi Utang')->assertSee('Bank Utama');
         $this->get(route('hp.receivables.index'))->assertOk()->assertSee('Catat transaksi Piutang')->assertSee('Bank Utama');
         $this->post(route('hp.payables.store'), [
-            'opening_balance_id' => $this->account->id, 'creditor_party_id' => $creditor->id,
+            'opening_balance_id' => $this->account->id, 'person_id' => $creditor->id,
             'transaction_date' => '2026-02-01', 'formatted_amount' => '100.50', 'due_date' => '2026-12-01',
         ])->assertRedirect(route('hp.payables.index', ['tab' => 'history']))->assertSessionHasNoErrors();
         $this->post(route('hp.receivables.store'), [
-            'opening_balance_id' => $this->account->id, 'debtor_party_id' => $debtor->id,
+            'opening_balance_id' => $this->account->id, 'person_id' => $debtor->id,
             'transaction_date' => '2026-02-02', 'formatted_amount' => '20.25', 'due_date' => '2026-12-02',
         ])->assertRedirect(route('hp.receivables.index', ['tab' => 'history']))->assertSessionHasNoErrors();
         $payable = Payable::sole();
@@ -233,11 +234,11 @@ class DebtSettlementTest extends TestCase
         $this->get(route('hp.receivables.index', ['tab' => 'entry', 'edit' => $receivable->id]))->assertOk()->assertSee('Simpan perubahan');
 
         $this->put(route('hp.payables.update', $payable), [
-            'opening_balance_id' => $this->account->id, 'creditor_party_id' => $creditor->id,
+            'opening_balance_id' => $this->account->id, 'person_id' => $creditor->id,
             'transaction_date' => '2026-02-01', 'formatted_amount' => '110.75', 'due_date' => '2026-12-01',
         ])->assertSessionHasNoErrors();
         $this->put(route('hp.receivables.update', $receivable), [
-            'opening_balance_id' => $this->account->id, 'debtor_party_id' => $debtor->id,
+            'opening_balance_id' => $this->account->id, 'person_id' => $debtor->id,
             'transaction_date' => '2026-02-02', 'formatted_amount' => '25.50', 'due_date' => '2026-12-02',
         ])->assertSessionHasNoErrors();
         $this->assertEquals(1085.25, $this->account->fresh()->current_amount);

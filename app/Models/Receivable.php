@@ -16,7 +16,7 @@ class Receivable extends Model
         'user_id',
         'opening_balance_id',
         'bank_id',
-        'debtor_party_id',
+        'person_id',
         'transaction_date',
         'loan_amount',
         'payment_amount',
@@ -39,7 +39,7 @@ class Receivable extends Model
     // Ganti nama relasi dari 'debitur()' ke 'party()' agar konsisten dengan controller index()
     public function party(): BelongsTo
     {
-        return $this->belongsTo(Debitur::class, 'debtor_party_id');
+        return $this->belongsTo(Person::class, 'person_id');
     }
 
     public function openingBalance(): BelongsTo

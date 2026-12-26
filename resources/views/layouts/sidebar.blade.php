@@ -8,7 +8,7 @@ $groups = [
  'Utang'=>'hp.payables.index','Piutang'=>'hp.receivables.index','Pembayaran'=>'payment.index','Penerimaan'=>'cash-receipts.index']]],
  'Pengelolaan'=>[
  ['bar-chart-line','Laporan',['Pemasukan'=>'reports.incomes','Pengeluaran'=>'reports.expenses','Mutasi akun'=>'reports.account-mutation']],
- ['database','Master Data',['User Account'=>'users.index','Master Bank'=>'cashbank.index','Debitur'=>'debitur.index','Kreditur'=>'creditur.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index','Kontak hadiah'=>'gift-people.index']]]
+ ['database','Master Data',['User Account'=>'users.index','Master Bank'=>'cashbank.index','Kontak'=>'people.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index']]]
 ];
 $access = request()->attributes->get('menuAccess') ?? new App\Services\MenuAccess(auth()->user());
 $groups = $access->navigation($groups);

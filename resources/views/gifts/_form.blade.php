@@ -6,7 +6,7 @@
 
     $dir = old('direction', $direction ?? ($gift->direction ?? 'received'));
 
-    $selectedPerson = old('gift_person_id', $personId ?? ($gift->gift_person_id ?? ''));
+    $selectedPerson = old('person_id', $personId ?? ($gift->person_id ?? ''));
     $selectedType   = old('gift_type', $gift->gift_type ?? '');
 
     // date nullable
@@ -30,18 +30,18 @@
     {{-- Orang + Arah --}}
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">Orang</label>
-            <select name="gift_person_id" required
+            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">Kontak</label>
+            <select name="person_id" required
                 class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
                        dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                <option value="">-- Pilih Orang --</option>
+                <option value="">-- Pilih Kontak --</option>
                 @foreach ($people as $p)
                     <option value="{{ $p->id }}" @selected((string)$selectedPerson === (string)$p->id)>
-                        {{ $p->name }}{{ $p->relationship ? ' - '.$p->relationship : '' }}
+                        {{ $p->name }}{{ $p->relation ? ' - '.$p->relation : '' }}
                     </option>
                 @endforeach
             </select>
-            @error('gift_person_id') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
+            @error('person_id') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
         </div>
 
         <div>

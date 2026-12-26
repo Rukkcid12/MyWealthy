@@ -7,6 +7,7 @@ use App\Models\Expense;
 use App\Models\FundTransfer;
 use App\Models\Income;
 use App\Models\OpeningBalance;
+use App\Models\Person;
 use App\Models\User;
 use App\Support\CurrentAmount;
 use Illuminate\Foundation\Testing\TestCase;
@@ -89,6 +90,7 @@ class BankLedgerTest extends TestCase
     public function test_all_transaction_types_and_transfer_ownership_are_projected(): void
     {
         $owner = User::create(['name' => 'Sari', 'email' => 'ledger-owner@example.test', 'password' => 'password']);
+        $person = Person::create(['name' => 'Kontak Uji']);
         $other = User::create(['name' => 'Budi', 'email' => 'ledger-other@example.test', 'password' => 'password']);
         $account = $this->account($owner, 'Bank Utama', 0);
         $sameOwner = $this->account($owner, 'Tabungan', 100);
@@ -99,12 +101,12 @@ class BankLedgerTest extends TestCase
             $this->insert('balances_adjustments', $base + ['reason' => 'Koreksi', 'adjustment_date' => '2026-01-06', 'amount' => $amount, 'direction' => $direction]);
         }
         $receivable = $this->insert('receivables', $base + [
-            'debtor_party_id' => '1', 'transaction_date' => '2026-01-07', 'loan_amount' => 40,
+            'person_id' => $person->id, 'transaction_date' => '2026-01-07', 'loan_amount' => 40,
             'payment_amount' => 0, 'due_date' => '2026-03-01',
             'status' => 'pending', 'comment' => 'Pinjaman', 'deleted_at' => null,
         ]);
         $payable = $this->insert('payables', $base + [
-            'creditor_party_id' => '1', 'transaction_date' => '2026-01-08', 'loan_amount' => 100,
+            'person_id' => $person->id, 'transaction_date' => '2026-01-08', 'loan_amount' => 100,
             'payment_amount' => 0, 'due_date' => '2026-03-01', 'status' => 'pending',
             'comment' => 'Hutang', 'deleted_at' => null,
         ]);

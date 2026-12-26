@@ -37,10 +37,10 @@
                         </div>
 
                         <div class="flex flex-wrap gap-2">
-                            <a href="{{ route('gift-people.index') }}"
+                            <a href="{{ route('people.index') }}"
                                 class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50
                                        dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-                                Orang Kado
+                                Kontak
                             </a>
                             <a href="{{ route('gifts.create', ['direction' => $tab]) }}"
                                 class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">
@@ -199,13 +199,13 @@
                                     <tr>
                                         {{-- Orang --}}
                                         <td class="px-6 py-4 text-sm text-gray-900 dark:text-white">
-                                            <a href="{{ route('gift-people.show', $gift->person) }}"
+                                            <a href="{{ route('people.show', $gift->person) }}"
                                                class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
                                                 {{ $gift->person->name }}
                                             </a>
-                                            @if ($gift->person->relationship)
+                                            @if ($gift->person->relation)
                                                 <div class="text-xs text-gray-500 dark:text-gray-400">
-                                                    {{ $gift->person->relationship }}
+                                                    {{ $gift->person->relation }}
                                                 </div>
                                             @endif
                                         </td>

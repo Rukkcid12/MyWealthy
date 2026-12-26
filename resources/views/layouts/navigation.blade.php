@@ -99,12 +99,9 @@
                             <a href="{{ route('cashbank.index') }}"
                                 class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('cashbank.*') ? 'bg-gray-700' : '' }}">
                                 Master Bank</a>
-                            <a href="{{ route('debitur.index') }}"
-                                class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('debitur.*') ? 'bg-gray-700' : '' }}">
-                                Debitur </a>
-                            <a href="{{ route('creditur.index') }}"
-                                class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('creditur.*') ? 'bg-gray-700' : '' }}">
-                                Kreditur </a>
+                            <a href="{{ route('people.index') }}"
+                                class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('people.*') ? 'bg-gray-700' : '' }}">
+                                Kontak </a>
                             <div class="border-t border-gray-700/50 my-1"></div>
                             <a href="{{ route('pemasukan.jenis.index') }}"
                                 class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('pemasukan.jenis.*') ? 'bg-gray-700' : '' }}">Jenis
@@ -193,10 +190,6 @@
                             <a href="{{ route('gifts.index') }}"
                                 class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('gifts.*') ? 'bg-gray-700' : '' }}">
                                 Data Kado
-                            </a>
-                            <a href="{{ route('gift-people.index') }}"
-                                class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('gift-people.*') ? 'bg-gray-700' : '' }}">
-                                Pemberi Kado
                             </a>
                         </div>
                     </div>
@@ -291,7 +284,7 @@
             </div>
 
             {{-- ========= Master (collapsible) ========= --}}
-            <div x-data="{ mMaster: {{ request()->routeIs('cashbank.*') || request()->routeIs('debitur.*') || request()->routeIs('creditur.*') || request()->routeIs('pemasukan.jenis.*') || request()->routeIs('pengeluaran.jenis.*') || request()->routeIs('users.*') ? 'true' : 'false' }} }"
+            <div x-data="{ mMaster: {{ request()->routeIs('cashbank.*') || request()->routeIs('people.*') || request()->routeIs('pemasukan.jenis.*') || request()->routeIs('pengeluaran.jenis.*') || request()->routeIs('users.*') ? 'true' : 'false' }} }"
                 class="border-t border-gray-700/60 pt-2 mt-2">
                 <button @click="mMaster=!mMaster"
                     class="w-full flex items-center justify-between px-1 py-2 text-sm font-medium text-gray-300 hover:text-white">
@@ -304,8 +297,7 @@
                 <div x-cloak x-show="mMaster" x-transition class="ps-4 mt-1 space-y-1">
                     <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" @click="open=false">Akun Pengguna</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('cashbank.index')" :active="request()->routeIs('cashbank.*')" @click="open=false">Master Bank</x-responsive-nav-link>
-                    <x-responsive-nav-link :href="route('debitur.index')" :active="request()->routeIs('debitur.*')" @click="open=false">Debitur</x-responsive-nav-link>
-                    <x-responsive-nav-link :href="route('creditur.index')" :active="request()->routeIs('creditur.*')" @click="open=false">Kreditur</x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('people.index')" :active="request()->routeIs('people.*')" @click="open=false">Kontak</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('pemasukan.jenis.index')" :active="request()->routeIs('pemasukan.jenis.*')" @click="open=false">Jenis Pemasukan</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('pengeluaran.jenis.index')" :active="request()->routeIs('pengeluaran.jenis.*')" @click="open=false">Jenis Pengeluaran</x-responsive-nav-link>
                 </div>
@@ -347,7 +339,7 @@
             </x-responsive-nav-link>
 
             {{-- ========= Kado (MOBILE)======== --}}
-            <div x-data="{ mGift: {{ request()->routeIs('gifts.*') || request()->routeIs('gift-people.*') ? 'true' : 'false' }} }"
+            <div x-data="{ mGift: {{ request()->routeIs('gifts.*') ? 'true' : 'false' }} }"
                 class="border-t border-gray-700/60 pt-2 mt-2">
                 <button @click="mGift=!mGift"
                     class="w-full flex items-center justify-between px-1 py-2 text-sm font-medium text-gray-300 hover:text-white">
@@ -360,9 +352,6 @@
                 <div x-cloak x-show="mGift" x-transition class="ps-4 mt-1 space-y-1">
                     <x-responsive-nav-link :href="route('gifts.index')" :active="request()->routeIs('gifts.*')" @click="open=false">
                         Data Kado
-                    </x-responsive-nav-link>
-                    <x-responsive-nav-link :href="route('gift-people.index')" :active="request()->routeIs('gift-people.*')" @click="open=false">
-                        Pemberi Kado
                     </x-responsive-nav-link>
                 </div>
             </div>

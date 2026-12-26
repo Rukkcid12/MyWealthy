@@ -15,8 +15,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\BalanceAdjustmentController;
 
-use App\Http\Controllers\CrediturController;
-use App\Http\Controllers\DebiturController;
+use App\Http\Controllers\PersonController;
 use App\Http\Controllers\CashBankController;
 
 use App\Http\Controllers\IncomeTypeController;
@@ -35,7 +34,6 @@ use App\Http\Controllers\CashReceiptController;
 use App\Http\Controllers\BudgetController;
 
 use App\Http\Controllers\GiftController;
-use App\Http\Controllers\GiftPersonController;
 
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\AccountMutationController;
@@ -88,8 +86,6 @@ Route::middleware(['auth', 'verified', CheckMenu::class])->group(function () {
     |-------------------------
     */
     Route::middleware(['auth'])->group(function () {
-    Route::resource('gift-people', GiftPersonController::class);
-
     Route::get('/gifts', [GiftController::class, 'index'])->name('gifts.index');
     Route::get('/gifts/create', [GiftController::class, 'create'])->name('gifts.create');
     Route::post('/gifts', [GiftController::class, 'store'])->name('gifts.store');
@@ -129,21 +125,8 @@ Route::middleware(['auth', 'verified', CheckMenu::class])->group(function () {
     Route::resource('cashbank', CashBankController::class)
         ->except(['create', 'edit', 'show']);
 
-    /*
-    |-------------------------
-    | Creditur
-    |-------------------------
-    */
-    Route::resource('creditur', CrediturController::class)
-        ->except(['create', 'edit', 'show']);
-
-    /*
-    |-------------------------
-    | Debitur
-    |-------------------------
-    */
-    Route::resource('debitur', DebiturController::class)
-        ->except(['create', 'edit', 'show']);
+    Route::resource('people', PersonController::class)
+        ->only(['index', 'show', 'store', 'update', 'destroy']);
 
     /*
     |-------------------------

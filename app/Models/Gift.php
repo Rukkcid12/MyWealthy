@@ -10,7 +10,7 @@ class Gift extends Model
 {
     protected $fillable = [
         'user_id',
-        'gift_person_id',
+        'person_id',
         'direction',          // received | given
         'gift_type',          // cash | item | service (atau string bebas jika kamu mau)
         'gift_date',
@@ -27,7 +27,7 @@ class Gift extends Model
 
     public function person(): BelongsTo
     {
-        return $this->belongsTo(GiftPerson::class, 'gift_person_id');
+        return $this->belongsTo(Person::class, 'person_id');
     }
 
     // RECEIVED -> punya 1 balasan GIVEN

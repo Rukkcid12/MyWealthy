@@ -71,6 +71,10 @@ class GiftSeeder extends Seeder
             $this->command->error("Header CSV tidak memiliki kolom 'id'. Header terbaca: " . json_encode($header));
             return;
         }
+        if (!in_array('person_id', $header, true)) {
+            fclose($handle);
+            throw new \RuntimeException('gifts.csv masih memakai gift_person_id. Gunakan person_id dari master kontak baru sebelum mengimpor hadiah.');
+        }
 
         // =========================
         // Read rows
@@ -116,7 +120,7 @@ class GiftSeeder extends Seeder
                     ['id' => (int) $data['id']],
                     [
                         'user_id'          => $toNull($data['user_id'] ?? null),
-                        'gift_person_id'   => (int) ($toNull($data['gift_person_id'] ?? null) ?? 0),
+                        'person_id'        => (int) ($toNull($data['person_id'] ?? null) ?? 0),
                         'direction'        => $toNull($data['direction'] ?? null),
                         'gift_type'        => $toNull($data['gift_type'] ?? null),
                         'gift_date'        => $parseDate($data['gift_date'] ?? null),

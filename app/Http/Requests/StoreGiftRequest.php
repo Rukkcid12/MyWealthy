@@ -11,7 +11,7 @@ class StoreGiftRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'gift_person_id'   => ['required', 'exists:gift_people,id'],
+            'person_id'   => ['required', 'exists:people,id'],
             'direction'        => ['required', 'in:received,given'],
             'gift_type'        => ['nullable', 'in:cash,item,service'], // ✅
             'gift_date'        => ['nullable', 'date'],

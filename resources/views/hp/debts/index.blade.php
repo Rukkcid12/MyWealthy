@@ -2,7 +2,7 @@
     $isPayable = $kind === 'payable';
     $routeName = $isPayable ? 'hp.payables' : 'hp.receivables';
     $paymentRoute = $isPayable ? 'payment' : 'cash-receipts';
-    $partyField = $isPayable ? 'creditor_party_id' : 'debtor_party_id';
+    $partyField = 'person_id';
     $partyLabel = $isPayable ? 'Kreditur' : 'Debitur';
     $title = $isPayable ? 'Utang' : 'Piutang';
     $code = $isPayable ? 'HM' : 'PG';
@@ -13,7 +13,7 @@
     $canSettle = $access?->allows($paymentRoute.'.create') ?? false;
     $canViewBank = $access?->allows('cashbank.index') ?? false;
     $canViewOpening = $access?->allows('saldo.awal.index') ?? false;
-    $canViewParty = $access?->allows($isPayable ? 'creditur.index' : 'debitur.index') ?? false;
+    $canViewParty = $access?->allows('people.index') ?? false;
     $tab = $editing || ($canCreate && request('tab') !== 'history') ? 'entry' : 'history';
     $fieldClass = 'mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500';
     $labelClass = 'block text-sm font-semibold text-[var(--mw-ink)]';
@@ -60,7 +60,7 @@
                         @endif
                         @if ($accounts->isEmpty() && $parties->isEmpty()) dan @endif
                         @if ($parties->isEmpty())
-                            data {{ strtolower($partyLabel) }} @if ($canViewParty)<a href="{{ route($isPayable ? 'creditur.index' : 'debitur.index') }}" class="font-bold text-teal-700 hover:underline dark:text-teal-300">di Master Data</a>@endif
+                            data {{ strtolower($partyLabel) }} @if ($canViewParty)<a href="{{ route('people.index') }}" class="font-bold text-teal-700 hover:underline dark:text-teal-300">di Master Data</a>@endif
                         @endif
                         sebelum mencatat transaksi.
                     </div>

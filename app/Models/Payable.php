@@ -15,7 +15,7 @@ class Payable extends Model
         'user_id',
         'opening_balance_id',
         'bank_id',
-        'creditor_party_id',
+        'person_id',
         'transaction_date',
         'loan_amount',
         'payment_amount',        // boleh untuk cache, tapi perhitungan utama pakai payments
@@ -36,7 +36,7 @@ class Payable extends Model
 
     public function party(): BelongsTo
     {
-        return $this->belongsTo(Creditur::class, 'creditor_party_id');
+        return $this->belongsTo(Person::class, 'person_id');
     }
 
     public function openingBalance(): BelongsTo

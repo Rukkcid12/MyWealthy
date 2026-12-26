@@ -105,22 +105,10 @@ return [
             'edit' => ['pengeluaran.jenis.update'],
             'delete' => ['pengeluaran.jenis.destroy'],
         ]],
-        'creditur.index' => ['label' => 'Kreditur', 'routes' => [
-            'view' => ['creditur.index'],
-            'create' => ['creditur.store'],
-            'edit' => ['creditur.update'],
-            'delete' => ['creditur.destroy'],
-        ]],
-        'debitur.index' => ['label' => 'Debitur', 'routes' => [
-            'view' => ['debitur.index'],
-            'create' => ['debitur.store'],
-            'edit' => ['debitur.update'],
-            'delete' => ['debitur.destroy'],
-        ]],
-        'gift-people.index' => ['label' => 'Kontak hadiah', 'routes' => [
-            'view' => ['gift-people.index', 'gift-people.show'],
-            'create' => ['gift-people.store', 'gift-people.create'],
-            'edit' => ['gift-people.update', 'gift-people.edit'],
-            'delete' => ['gift-people.destroy'],
+        'people.index' => ['label' => 'Kontak', 'routes' => [
+            'view' => ['people.index', 'people.show'],
+            'create' => ['people.store'],
+            'edit' => ['people.update'],
+            'delete' => ['people.destroy'],
         ]],
     ]];

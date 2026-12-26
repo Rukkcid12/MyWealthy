@@ -78,13 +78,13 @@
 
                         <div class="md:col-span-2">
                             <label class="mb-2 block text-sm font-medium">Orang (opsional)</label>
-                            <select name="gift_person_id"
+                            <select name="person_id"
                                 class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
                                        dark:border-gray-600 dark:bg-gray-700 dark:text-white">
                                 <option value="">(Default: orang yang sama)</option>
                                 @foreach ($people as $p)
-                                    <option value="{{ $p->id }}" @selected((string)old('gift_person_id') === (string)$p->id)>
-                                        {{ $p->name }}{{ $p->relationship ? ' - '.$p->relationship : '' }}
+                                    <option value="{{ $p->id }}" @selected((string)old('person_id') === (string)$p->id)>
+                                        {{ $p->name }}{{ $p->relation ? ' - '.$p->relation : '' }}
                                     </option>
                                 @endforeach
                             </select>
@@ -140,7 +140,7 @@
                                 Simpan Balasan
                             </button>
 
-                            <a href="{{ route('gift-people.show', $gift->gift_person_id) }}"
+                            <a href="{{ route('people.show', $gift->person_id) }}"
                                 class="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50
                                        dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
                                 Batal

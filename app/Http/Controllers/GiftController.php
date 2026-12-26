@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreGiftRequest;
 use App\Http\Requests\UpdateGiftRequest;
 use App\Models\Gift;
-use App\Models\GiftPerson;
+use App\Models\Person;
 use Illuminate\Http\Request;
 
 class GiftController extends Controller
@@ -20,7 +20,7 @@ class GiftController extends Controller
 
         // filter orang
         if ($request->filled('person_id')) {
-            $base->where('gift_person_id', $request->person_id);
+            $base->where('person_id', $request->person_id);
         }
 
         // filter tipe
@@ -48,7 +48,7 @@ class GiftController extends Controller
         $gifts = $q->paginate(15)->withQueryString();
 
         // dropdown filter (GLOBAL)
-        $people = GiftPerson::orderBy('name')->get();
+        $people = Person::orderBy('name')->get();
 
         // ringkasan cepat (GLOBAL)
         $receivedTotal = Gift::where('direction', 'received')->count();
@@ -74,7 +74,7 @@ class GiftController extends Controller
         $personId = $request->query('person_id');
 
         // GLOBAL
-        $people = GiftPerson::orderBy('name')->get();
+        $people = Person::orderBy('name')->get();
 
         return view('gifts.create', compact('people', 'direction', 'personId'));
     }
@@ -84,7 +84,7 @@ class GiftController extends Controller
         $data = $request->validated();
 
         // GLOBAL: cukup pastikan person ada
-        GiftPerson::findOrFail($data['gift_person_id']);
+        Person::findOrFail($data['person_id']);
 
         // Normalisasi nama field catatan (DB = note)
         if (array_key_exists('notes', $data) && !array_key_exists('note', $data)) {
@@ -92,9 +92,8 @@ class GiftController extends Controller
         }
         unset($data['notes']);
 
-        // Jika user_id nullable, boleh tidak diisi.
-        // Tapi kalau mau tetap isi user_id untuk audit, boleh aktifkan:
-        // $data['user_id'] = auth()->id();
+        $data['user_id'] = $request->user()->id;
+        $data['gift_type'] = $data['gift_type'] ?? 'item';
 
         // Jangan pakai konsep lama related_gift_id
         $data['related_gift_id'] = null;
@@ -109,7 +108,7 @@ class GiftController extends Controller
     public function edit(Gift $gift)
     {
         // GLOBAL
-        $people = GiftPerson::orderBy('name')->get();
+        $people = Person::orderBy('name')->get();
 
         return view('gifts.edit', compact('gift', 'people'));
     }
@@ -119,13 +118,14 @@ class GiftController extends Controller
         $data = $request->validated();
 
         // GLOBAL: pastikan person ada
-        GiftPerson::findOrFail($data['gift_person_id']);
+        Person::findOrFail($data['person_id']);
 
         // Normalisasi catatan
         if (array_key_exists('notes', $data) && !array_key_exists('note', $data)) {
             $data['note'] = $data['notes'];
         }
         unset($data['notes']);
+        $data['gift_type'] = $data['gift_type'] ?? 'item';
 
         // Jaga konsistensi relasi balasan:
         // - Jika gift RECEIVED: tidak boleh mengarah ke gift lain (reply_to_gift_id harus null)
@@ -180,7 +180,7 @@ class GiftController extends Controller
                 ->with('status', 'Kado ini sudah dibalas. Silakan edit balasannya.');
         }
 
-        $people = GiftPerson::orderBy('name')->get();
+        $people = Person::orderBy('name')->get();
 
         return view('gifts.reply', compact('gift', 'people'));
     }
@@ -194,12 +194,12 @@ class GiftController extends Controller
     
         if ($gift->reply()->exists()) {
             return redirect()
-                ->route('gift-people.show', $gift->gift_person_id)
+                ->route('people.show', $gift->person_id)
                 ->with('status', 'Kado ini sudah dibalas sebelumnya.');
         }
     
         $data = $request->validate([
-            'gift_person_id'  => ['nullable', 'exists:gift_people,id'],
+            'person_id'  => ['nullable', 'exists:people,id'],
             'gift_type'       => ['nullable', 'in:cash,item,service'],
             'gift_date'       => ['nullable', 'date'],
             'event'           => ['nullable', 'string', 'max:191'],
@@ -207,12 +207,13 @@ class GiftController extends Controller
             'estimated_value' => ['nullable', 'integer', 'min:0'],
         ]);
     
-        $personId = $data['gift_person_id'] ?? $gift->gift_person_id;
+        $personId = $data['person_id'] ?? $gift->person_id;
     
         Gift::create([
-            'gift_person_id'   => $personId,
+            'person_id'   => $personId,
+            'user_id' => $request->user()->id,
             'direction'        => 'given',
-            'gift_type'        => $data['gift_type'] ?? null,
+            'gift_type'        => $data['gift_type'] ?? 'item',
             'gift_date'        => $data['gift_date'] ?? now()->toDateString(),
             'event'            => $data['event'] ?? null,
             'note'             => $data['note'] ?? null,
@@ -221,7 +222,7 @@ class GiftController extends Controller
         ]);
     
         return redirect()
-            ->route('gift-people.show', $personId)
+            ->route('people.show', $personId)
             ->with('status', 'Kado balasan berhasil disimpan.');
     }
 }
