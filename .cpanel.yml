@@ -1,4 +1,16 @@
 ---
 deployment:
   tasks:
-    - /bin/bash -c 'cd /home/mywealth1/MyWealthy.biz.id && /opt/alt/php83/usr/bin/php artisan migrate:status' > /home/mywealth1/logs/mywealthy-migration-status.log 2>&1
+    - >-
+      /bin/bash -c '
+      exec > /home/mywealth1/logs/mywealthy-composer-check.log 2>&1;
+      set -e;
+      cd /home/mywealth1/repositories/MyWealthy;
+      echo "=== COMPOSER CHECK ===";
+      date;
+      /opt/alt/php83/usr/bin/php -v;
+      /opt/alt/php83/usr/bin/php /home/mywealth1/tools/composer.phar --version;
+      echo "=== PLATFORM REQUIREMENTS ===";
+      /opt/alt/php83/usr/bin/php /home/mywealth1/tools/composer.phar --no-plugins --no-scripts check-platform-reqs --lock --no-dev;
+      echo "=== CHECK SUCCESS ===";
+      '
