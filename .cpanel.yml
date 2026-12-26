@@ -1,4 +1,7 @@
 ---
 deployment:
   tasks:
-    - /bin/touch /home/mywealth1/logs/mywealthy-deploy-test.log
+    - /bin/date > /home/mywealth1/logs/mywealthy-deploy-check.log
+    - /bin/bash -c 'command -v rsync; command -v composer; command -v node; command -v npm; command -v php; php -v; true' >> /home/mywealth1/logs/mywealthy-deploy-check.log 2>&1
+    - /opt/alt/php83/usr/bin/php -v >> /home/mywealth1/logs/mywealthy-deploy-check.log 2>&1 || true
+    - /opt/cpanel/ea-php83/root/usr/bin/php -v >> /home/mywealth1/logs/mywealthy-deploy-check.log 2>&1 || true
