@@ -6,11 +6,15 @@ deployment:
       exec > /home/mywealth1/logs/mywealthy-composer-check.log 2>&1;
       set -e;
       cd /home/mywealth1/repositories/MyWealthy;
-      echo "=== COMPOSER CHECK ===";
+      PHP=/opt/alt/php85/usr/bin/php;
+      echo "=== PHP 8.5 CHECK ===";
       date;
-      /opt/alt/php83/usr/bin/php -v;
-      /opt/alt/php83/usr/bin/php /home/mywealth1/tools/composer.phar --version;
+      "$PHP" -v;
+      echo "=== PHP EXTENSIONS ===";
+      "$PHP" -m;
+      echo "=== COMPOSER CHECK ===";
+      "$PHP" /home/mywealth1/tools/composer.phar --version;
       echo "=== PLATFORM REQUIREMENTS ===";
-      /opt/alt/php83/usr/bin/php /home/mywealth1/tools/composer.phar --no-plugins --no-scripts check-platform-reqs --lock --no-dev;
+      "$PHP" /home/mywealth1/tools/composer.phar --no-plugins --no-scripts check-platform-reqs --lock --no-dev;
       echo "=== CHECK SUCCESS ===";
       '
