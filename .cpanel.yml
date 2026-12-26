@@ -1,16 +1,18 @@
-
 ---
 deployment:
   tasks:
-    - /bin/bash -c 'echo "Deployment Test"; 
-    date; 
-    command -v rsync; 
-    command -v composer; 
-    command -v php; 
-    php -v; 
-    for p in /opt/alt/php83/usr/bin/php /opt/cpanel/ea-php83/root/usr/bin/php; do 
-        if test -x "$p"; then 
-            echo "$p"; 
-            "$p" -v; 
-        fi; 
-    done' > /home/mywealth1/logs/mywealthy-deploy-check.log 2>&1
+    - >-
+      /bin/bash -c '
+      echo "Deployment Test";
+      date;
+      command -v rsync;
+      command -v composer;
+      command -v php;
+      php -v;
+      for p in /opt/alt/php83/usr/bin/php /opt/cpanel/ea-php83/root/usr/bin/php; do
+        if test -x "$p"; then
+          echo "$p";
+          "$p" -v;
+        fi;
+      done'
+      > /home/mywealth1/logs/mywealthy-deploy-check.log 2>&1
