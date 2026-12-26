@@ -3,18 +3,25 @@ deployment:
   tasks:
     - >-
       /bin/bash -c '
-      exec > /home/mywealth1/logs/mywealthy-composer-check.log 2>&1;
+      exec > /home/mywealth1/logs/mywealthy-composer-install.log 2>&1;
       set -e;
-      cd /home/mywealth1/repositories/MyWealthy;
+      SRC=/home/mywealth1/repositories/MyWealthy;
       PHP=/opt/alt/php85/usr/bin/php;
-      echo "=== PHP 8.5 CHECK ===";
+      COMPOSER=/home/mywealth1/tools/composer.phar;
+      STAGE=$(mktemp -d /home/mywealth1/tools/mywealthy-deps.XXXXXX);
+      trap "rm -rf -- \"$STAGE\"" EXIT;
+      echo "=== COMPOSER INSTALL TEST ===";
       date;
-      "$PHP" -v;
-      echo "=== PHP EXTENSIONS ===";
-      "$PHP" -m;
-      echo "=== COMPOSER CHECK ===";
-      "$PHP" /home/mywealth1/tools/composer.phar --version;
-      echo "=== PLATFORM REQUIREMENTS ===";
-      "$PHP" /home/mywealth1/tools/composer.phar --no-plugins --no-scripts check-platform-reqs --lock --no-dev;
-      echo "=== CHECK SUCCESS ===";
+      cp "$SRC/composer.json" "$SRC/composer.lock" "$STAGE/";
+      cd "$STAGE";
+      "$PHP" "$COMPOSER" install
+      --no-dev
+      --prefer-dist
+      --no-interaction
+      --no-progress
+      --no-scripts
+      --no-plugins
+      --no-autoloader;
+      echo "=== COMPOSER INSTALL SUCCESS ===";
+      date;
       '
