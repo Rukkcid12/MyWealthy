@@ -19,11 +19,13 @@ use App\Models\Payable;
 use App\Services\Dashboard\CategoryHistoryService;
 use App\Services\Dashboard\DashboardPeriod;
 use App\Services\Dashboard\DashboardSnapshot;
+use App\Services\BudgetAutoGenerator;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, BudgetAutoGenerator $autoBudgets)
     {
+        $autoBudgets->ensureCurrentMonth();
         // ==========================================================
         // [1] PARAMETER FILTER UTAMA
         // ==========================================================
@@ -223,7 +225,7 @@ class DashboardController extends Controller
                     'name'       => $name,
                     'budget'     => $budgetAmount,
                     'expense'    => $expenseAmount,
-                    'percentage' => $budgetAmount > 0 ? round(($expenseAmount / $budgetAmount) * 100) : 0,
+                    'percentage' => $budgetAmount > 0 ? round(($expenseAmount / $budgetAmount) * 100, 1) : null,
                 ];
             }
             // Urutkan berdasarkan Anggaran terbesar

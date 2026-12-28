@@ -32,9 +32,9 @@
     <div class="mwHeading">
         <div><h1>Ringkasan keuangan</h1>
         <p>{{ $uid === 'all' ? 'Semua anggota' : $userLabel }} · {{ $displayPeriod }}</p></div>
-        <details class="mwFilter" {{ $periodError ? 'open' : '' }}>
-            <summary><i class="mw-icon icon-calendar3"></i> Filter seluruh dashboard <i class="mw-icon icon-chevron-down"></i></summary>
-            <form method="GET" action="{{ route('dashboard') }}" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <section class="mwFilter" aria-label="Filter seluruh dashboard">
+            <div class="mwFilterTitle"><i class="mw-icon icon-calendar3"></i> Filter seluruh dashboard</div>
+            <form method="GET" action="{{ route('dashboard') }}">
                 <input type="hidden" name="expense_interval" value="{{ $expenseInterval }}">
                 <input type="hidden" name="income_interval" value="{{ $incomeInterval }}">
                 @foreach ($selectedExpenseTypes as $typeId)
@@ -76,7 +76,7 @@
                 <p class="mt-3 text-sm text-amber-700 dark:text-amber-300">{{ $periodError }}</p>
             @endif
 
-        </details>
+        </section>
     </div>
     <div class="mwMetrics">
     @foreach([['Saldo akhir periode','wallet2',$totalBalance],['Pemasukan','arrow-down-left',$totalIncome],['Pengeluaran','arrow-up-right',$totalExpense],['Aset bersih','layers',$netWorth]] as [$label,$icon,$amount])
@@ -263,14 +263,11 @@
         @if (!empty($budgetComparisonData))
             <div class="{{ $cardStyle }}">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Anggaran vs realisasi per jenis <small class="text-xs font-normal text-[var(--mw-muted)]">(anggaran proporsional sesuai tanggal)</small></h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {{-- Kolom Kiri untuk Grafik --}}
-                    <div>
-                        <div id="budgetComparisonChartContainer" class="relative">
-                            <canvas id="budgetComparisonChart"></canvas>
-                        </div>
+                <p class="mb-4 text-xs text-[var(--mw-muted)]">Titik berlian kosong pada 0% menandai jenis tanpa anggaran; nilainya belum dapat dihitung.</p>
+                <div class="space-y-6">
+                    <div id="budgetComparisonChartContainer" class="relative w-full">
+                        <canvas id="budgetComparisonChart" role="img" aria-label="Grafik batang nominal anggaran dan realisasi dengan garis persentase penggunaan per jenis pengeluaran"></canvas>
                     </div>
-                    {{-- Kolom Kanan untuk Tabel Legenda --}}
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm text-left">
                             <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
@@ -298,11 +295,11 @@
                                         <td class="py-3 px-4">
                                             <div class="flex items-center gap-3">
                                                 @php
-                                                    $width = min($item['percentage'], 100);
+                                                    $width = min($item['percentage'] ?? 0, 100);
                                                     $color =
-                                                        $item['percentage'] > 100
+                                                        ($item['percentage'] ?? 0) > 100
                                                             ? 'bg-red-500'
-                                                            : ($item['percentage'] > 80
+                                                            : (($item['percentage'] ?? 0) > 80
                                                                 ? 'bg-yellow-400'
                                                                 : 'bg-emerald-500');
                                                 @endphp
@@ -313,8 +310,8 @@
                                                     </div>
                                                 </div>
 
-                                                <span class="w-[48px] text-right font-semibold text-gray-800 dark:text-gray-200">
-                                                    {{ $item['percentage'] }}%
+                                                <span class="min-w-[90px] whitespace-nowrap text-right font-semibold text-gray-800 dark:text-gray-200">
+                                                    {{ $item['percentage'] === null ? 'Tanpa anggaran' : number_format($item['percentage'], 1, ',', '.') . '%' }}
                                                 </span>
                                             </div>
                                         </td>
@@ -343,7 +340,7 @@
                 <input type="hidden" name="from" value="{{ $dateFrom }}">
                 <input type="hidden" name="to" value="{{ $dateTo }}">
 
-                <div class="grid gap-5 xl:grid-cols-2">
+                <div class="grid grid-cols-1 gap-5">
                     @foreach ([['expense', 'Pengeluaran', $historyExpenseTypes, $selectedExpenseTypes, $expenseInterval, $historyExpenseTrend], ['income', 'Pemasukan', $historyIncomeTypes, $selectedIncomeTypes, $incomeInterval, $historyIncomeTrend]] as [$kind, $title, $types, $selectedTypes, $interval, $trend])
                         <div class="{{ $cardStyle }} min-w-0">
                             <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -380,7 +377,7 @@
                                 </div>
                             </div>
                             @if (count($trend['series']))
-                                <div class="relative h-72"><canvas id="{{ $kind }}HistoryChart" aria-label="Grafik riwayat {{ strtolower($title) }}" role="img"></canvas></div>
+                                <div class="relative h-72 lg:h-80"><canvas id="{{ $kind }}HistoryChart" aria-label="Grafik riwayat {{ strtolower($title) }}" role="img"></canvas></div>
                             @else
                                 <div class="flex h-72 items-center justify-center rounded-xl border border-dashed border-[var(--mw-line)] text-center text-sm text-[var(--mw-muted)]">Belum ada transaksi untuk filter ini.</div>
                             @endif
@@ -690,22 +687,26 @@
                 })();
             @endif
 
-            // ------- Chart: Perbandingan Anggaran (Horizontal Bar) -------
+            // Anggaran dan realisasi memakai skala nominal, garis memakai skala persen.
             (function() {
                 const data = @json($budgetComparisonData ?? []);
                 if (!data.length) return;
-                const reversedData = [...data].reverse();
-                const labels = reversedData.map(d => d.name);
-                const budgetData = reversedData.map(d => d.budget);
-                const expenseData = reversedData.map(d => d.expense);
+                const chartRows = [...data];
+                const labels = chartRows.map(d => d.name);
+                const budgetData = chartRows.map(d => d.budget);
+                const expenseData = chartRows.map(d => d.expense);
+                const percentageData = chartRows.map(d => d.percentage ?? 0);
+                const measuredPercentageCount = chartRows.filter(d => d.percentage !== null).length;
+                const missingBudget = chartRows.map(d => d.percentage === null);
+                const maxPercentage = Math.max(100, ...percentageData);
                 const container = document.getElementById('budgetComparisonChartContainer');
-                const barHeight = 40;
-                container.style.height = `${labels.length * barHeight}px`;
+                container.style.height = `${Math.max(340, labels.length * 58 + 110)}px`;
                 const ctx = document.getElementById('budgetComparisonChart')?.getContext('2d');
                 if (!ctx) return;
                 const chartColors = {
-                    budget: isDark ? 'rgba(107, 114, 128, 0.6)' : 'rgba(156, 163, 175, 0.6)',
-                    expense: isDark ? 'rgba(239, 68, 68, 0.7)' : 'rgba(239, 68, 68, 0.8)',
+                    budget: isDark ? '#61c86b' : '#43b954',
+                    expense: isDark ? '#f6cc50' : '#edbf36',
+                    percentage: '#ef4444',
                     text: isDark ? 'rgb(229,231,235)' : 'rgb(55,65,81)',
                     gridLines: isDark ? 'rgba(107,114,128,.2)' : 'rgba(209,213,219,.5)',
                 };
@@ -714,23 +715,73 @@
                     data: {
                         labels: labels,
                         datasets: [{
+                                type: 'bar',
                                 label: 'Anggaran',
                                 data: budgetData,
+                                xAxisID: 'xAmount',
+                                yAxisID: 'y',
+                                order: 2,
                                 backgroundColor: chartColors.budget,
-                                borderWidth: 1,
-                                borderColor: isDark ? '#4b5563' : '#e5e7eb',
+                                borderRadius: 4,
+                                maxBarThickness: 18,
                             },
                             {
+                                type: 'bar',
                                 label: 'Realisasi',
                                 data: expenseData,
+                                xAxisID: 'xAmount',
+                                yAxisID: 'y',
+                                order: 2,
                                 backgroundColor: chartColors.expense,
+                                borderRadius: 4,
+                                maxBarThickness: 18,
+                            },
+                            {
+                                type: 'line',
+                                label: 'Penggunaan (%)',
+                                data: percentageData,
+                                xAxisID: 'xPercent',
+                                yAxisID: 'y',
+                                order: 1,
+                                borderColor: chartColors.percentage,
+                                backgroundColor: chartColors.percentage,
+                                borderWidth: 2.5,
+                                tension: 0,
+                                pointRadius: missingBudget.map(missing => missing ? 5 : 6),
+                                pointHoverRadius: 8,
+                                pointBorderWidth: 2,
+                                pointStyle: missingBudget.map(missing => missing ? 'rectRot' : 'circle'),
+                                pointBackgroundColor: missingBudget.map(missing => missing ? 'transparent' : chartColors.percentage),
+                                pointBorderColor: missingBudget.map(missing => missing ? chartColors.percentage : '#ffffff'),
+                                fill: false,
                             }
                         ]
                     },
+                    plugins: [{
+                        id: 'budgetPercentageLabels',
+                        afterDatasetsDraw(chart) {
+                            const points = chart.getDatasetMeta(2).data;
+                            const { ctx, chartArea } = chart;
+                            const dark = document.documentElement.classList.contains('dark');
+                            ctx.save();
+                            chartRows.forEach((row, index) => {
+                                if (row.percentage === null || !points[index] || points[index].skip || measuredPercentageCount > 8) return;
+                                const point = points[index];
+                                const label = `${row.percentage.toLocaleString('id-ID')}%`;
+                                ctx.font = '700 12px "Plus Jakarta Sans Variable", sans-serif';
+                                ctx.fillStyle = dark ? '#e5e7eb' : '#1f2937';
+                                const width = ctx.measureText(label).width;
+                                const labelX = point.x + width + 12 < chartArea.right ? point.x + 9 : point.x - width - 9;
+                                ctx.fillText(label, labelX, Math.max(chartArea.top + 12, point.y - 9));
+                            });
+                            ctx.restore();
+                        }
+                    }],
                     options: {
                         indexAxis: 'y',
                         responsive: true,
                         maintainAspectRatio: false,
+                        interaction: { mode: 'nearest', intersect: true, axis: 'xy' },
                         plugins: {
                             legend: {
                                 position: 'top',
@@ -743,13 +794,25 @@
                             },
                             tooltip: {
                                 callbacks: {
-                                    label: (c) => `${c.dataset.label}: ${rupiah(c.raw)}`
+                                    title: items => items.length ? chartRows[items[0].dataIndex].name : '',
+                                    label: item => {
+                                        const row = chartRows[item.dataIndex];
+                                        return [
+                                            `Anggaran: ${rupiah(row.budget)}`,
+                                            `Realisasi: ${rupiah(row.expense)}`,
+                                            `Penggunaan: ${row.percentage === null ? 'Tanpa anggaran (0% hanya posisi garis)' : `${row.percentage.toLocaleString('id-ID')}%`}`
+                                        ];
+                                    }
                                 }
                             }
                         },
                         scales: {
-                            x: {
+                            xAmount: {
+                                type: 'linear',
+                                axis: 'x',
+                                position: 'bottom',
                                 beginAtZero: true,
+                                title: { display: true, text: 'Nominal (Rp)', color: chartColors.text },
                                 ticks: {
                                     color: chartColors.text,
                                     callback: (v) => compact(v)
@@ -758,12 +821,28 @@
                                     color: chartColors.gridLines
                                 }
                             },
+                            xPercent: {
+                                type: 'linear',
+                                axis: 'x',
+                                position: 'top',
+                                min: -Math.max(10, Math.ceil(maxPercentage * 0.08)),
+                                suggestedMax: maxPercentage * 1.1,
+                                title: { display: true, text: 'Penggunaan anggaran (%)', color: chartColors.percentage },
+                                ticks: { color: chartColors.percentage, callback: value => value < 0 ? '' : `${value}%` },
+                                grid: { drawOnChartArea: false }
+                            },
                             y: {
+                                type: 'category',
+                                position: 'left',
                                 ticks: {
-                                    color: chartColors.text
+                                    color: chartColors.text,
+                                    autoSkip: false
                                 },
                                 grid: {
-                                    display: false
+                                    display: true,
+                                    color: chartColors.gridLines,
+                                    drawTicks: false,
+                                    offset: true
                                 }
                             }
                         }
@@ -781,6 +860,18 @@
             };
             dashboardPeriod?.addEventListener('change', updatePeriodFields);
             updatePeriodFields();
+            const historySection = document.getElementById('history-charts');
+            const updateHistoryScroll = () => {
+                if (!historySection) return;
+                const filterHeight = document.querySelector('#overview .mwHeading')?.getBoundingClientRect().height ?? 0;
+                const barHeight = document.getElementById('mwBar')?.getBoundingClientRect().height ?? 0;
+                historySection.style.scrollMarginTop = `${filterHeight + barHeight + 16}px`;
+            };
+            window.addEventListener('resize', updateHistoryScroll);
+            updateHistoryScroll();
+            if (window.location.hash === '#history-charts') {
+                requestAnimationFrame(() => historySection?.scrollIntoView({ block: 'start' }));
+            }
 
             document.querySelectorAll('[data-type-picker]').forEach(picker => {
                 const boxes = [...picker.querySelectorAll('input[type="checkbox"]')];
@@ -848,14 +939,25 @@
                             dataset.borderColor = isDark ? '#1f2937' : '#fff';
                         });
                     }
+                    if (canvas.id === 'budgetComparisonChart') {
+                        const percentageLine = chart.data.datasets.find(dataset => dataset.type === 'line');
+                        if (percentageLine) {
+                            percentageLine.borderColor = percentageLine.backgroundColor = '#ef4444';
+                        }
+                    }
 
                     const legendLabels = chart.options.plugins?.legend?.labels;
                     if (legendLabels) legendLabels.color = textColor;
 
                     Object.values(chart.options.scales || {}).forEach(scale => {
                         if (scale.ticks) scale.ticks.color = textColor;
+                        if (scale.title) scale.title.color = textColor;
                         if (scale.grid && scale.grid.display !== false) scale.grid.color = gridColor;
                     });
+                    if (canvas.id === 'budgetComparisonChart') {
+                        chart.options.scales.xPercent.ticks.color = '#ef4444';
+                        chart.options.scales.xPercent.title.color = '#ef4444';
+                    }
 
                     chart.update('none');
                 });

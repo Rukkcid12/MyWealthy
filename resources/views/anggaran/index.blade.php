@@ -10,7 +10,7 @@
     <div class="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8">
         <p class="text-xs font-extrabold uppercase tracking-[.18em] text-teal-700 dark:text-teal-300">Master Data</p>
         <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-[var(--mw-ink)] sm:text-3xl">Anggaran</h1>
-        <p class="mt-2 text-sm text-[var(--mw-muted)]">Tetapkan batas pengeluaran per jenis untuk setiap bulan. Nominal yang sudah tersimpan dapat langsung diperbarui.</p>
+        <p class="mt-2 text-sm text-[var(--mw-muted)]">Anggaran otomatis berasal dari rata-rata pengeluaran 12 bulan kalender sebelumnya. Anda dapat mengeditnya; nilai manual tidak akan ditimpa.</p>
 
         @if (session('success'))
             <div role="status" class="mt-6 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-900/25 dark:text-teal-100">{{ session('success') }}</div>
@@ -74,13 +74,16 @@
                         @foreach ($categories as $cat)
                             @php
                                 $label = $labelColumn ? ($cat->{$labelColumn} ?? 'Jenis #'.$cat->id) : ($cat->name ?? 'Jenis #'.$cat->id);
-                                $existingAmount = $existing->get($cat->id)?->amount;
+                                $savedBudget = $existing->get($cat->id);
+                                $existingAmount = $savedBudget?->amount;
                                 $prefill = $existingAmount === null ? '' : number_format((float) $existingAmount, 0, ',', '.');
                             @endphp
                             <div class="rounded-xl border border-[var(--mw-line)] bg-[var(--mw-bg)]/40 p-4">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <label for="budget-{{ $cat->id }}" class="text-sm font-bold text-[var(--mw-ink)]">{{ $label }}</label>
-                                    @if ($existingAmount !== null)<span class="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:bg-teal-900/30 dark:text-teal-200">Tersimpan</span>@endif
+                                    @if ($existingAmount !== null)
+                                        <span class="rounded-full px-2.5 py-1 text-[11px] font-bold {{ $savedBudget->source === 'auto' ? 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-200' : 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-200' }}">{{ $savedBudget->source === 'auto' ? 'Otomatis · 12 bulan' : 'Manual' }}</span>
+                                    @endif
                                 </div>
                                 <div class="mt-3 flex">
                                     <span class="inline-flex items-center rounded-l-xl border border-r-0 border-[var(--mw-line)] bg-[var(--mw-paper)] px-4 text-sm font-bold text-[var(--mw-muted)]">Rp</span>
@@ -92,7 +95,7 @@
                     </div>
                     @if ($canSave)
                         <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--mw-line)] pt-5">
-                            <p class="max-w-xl text-xs text-[var(--mw-muted)]">Isian kosong akan disimpan sebagai Rp 0 untuk periode ini.</p>
+                            <p class="max-w-xl text-xs text-[var(--mw-muted)]">Isian baru yang kosong tidak disimpan. Mengosongkan anggaran tersimpan akan mengubahnya menjadi Rp 0 manual.</p>
                             <div class="flex flex-wrap gap-2">
                                 <button id="btn-clear" type="button" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold text-[var(--mw-ink)] hover:bg-teal-50 dark:hover:bg-teal-900/20">Kosongkan isian</button>
                                 <button id="btn-zeros" type="button" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold text-[var(--mw-ink)] hover:bg-teal-50 dark:hover:bg-teal-900/20">Isi 0 yang kosong</button>

@@ -7,14 +7,16 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use App\Models\Budget;
 use App\Models\ExpenseType;
+use App\Services\BudgetAutoGenerator;
 
 class BudgetController extends Controller
 {
     /**
      * Form anggaran dinamis: field mengikuti isi expense_types.
      */
-    public function index(Request $request)
+    public function index(Request $request, BudgetAutoGenerator $autoBudgets)
     {
+        $autoBudgets->ensureCurrentMonth();
         $month = (int) ($request->get('month') ?: now()->month);
         $year  = (int) ($request->get('year')  ?: now()->year);
         $month = $month >= 1 && $month <= 12 ? $month : now()->month;
@@ -40,7 +42,8 @@ class BudgetController extends Controller
         // Ambil budget existing utk periode & user (jika ada kolom user_id)
         $q = Budget::query()
             ->where('month', $month)
-            ->where('year',  $year);
+            ->where('year',  $year)
+            ->whereNull('deleted_at');
 
         if (Schema::hasColumn('budgets', 'user_id')) {
             $q->where('user_id', Auth::id());
@@ -77,13 +80,22 @@ class BudgetController extends Controller
         // Id kategori yang valid
         $validIds = ExpenseType::pluck('id')->all();
         $input    = (array) $request->input('anggaran', []);
+        $hasOwner = Schema::hasColumn('budgets', 'user_id');
+        $hasSource = Schema::hasColumn('budgets', 'source');
+        $existing = Budget::query()->where('year', $year)->where('month', $month)
+            ->when($hasOwner, fn ($query) => $query->where('user_id', $userId))
+            ->get()->keyBy('expense_type_id');
 
         $rows = [];
         foreach ($input as $typeId => $rawValue) {
             $typeId = (int) $typeId;
-            if (!in_array($typeId, $validIds, true)) continue;
+            if (!in_array($typeId, $validIds, true) || (! is_scalar($rawValue) && $rawValue !== null)) continue;
+
+            $current = $existing->get($typeId);
+            if (trim((string) $rawValue) === '' && ! $current) continue;
 
             $amount = $this->parseRupiahToInt($rawValue);
+            if ($current && $current->deleted_at === null && (int) round((float) $current->amount) === $amount) continue;
 
             $row = [
                 'year'            => $year,
@@ -95,25 +107,30 @@ class BudgetController extends Controller
                 'created_at'      => now(),
             ];
 
-            if (Schema::hasColumn('budgets', 'user_id')) {
+            if ($hasOwner) {
                 $row['user_id'] = $userId;
+            }
+            if ($hasSource) {
+                $row['source'] = 'manual';
             }
 
             $rows[] = $row;
         }
 
         if (!empty($rows)) {
-            if (Schema::hasColumn('budgets', 'user_id')) {
+            $updates = ['amount', 'deleted_at', 'updated_at'];
+            if ($hasSource) $updates[] = 'source';
+            if ($hasOwner) {
                 Budget::upsert(
                     $rows,
                     ['user_id', 'year', 'month', 'expense_type_id'],
-                    ['amount', 'deleted_at', 'updated_at']
+                    $updates
                 );
             } else {
                 Budget::upsert(
                     $rows,
                     ['year', 'month', 'expense_type_id'],
-                    ['amount', 'deleted_at', 'updated_at']
+                    $updates
                 );
             }
         }

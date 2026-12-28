@@ -15,6 +15,7 @@ class Budget extends Model
         'year',
         'month',
         'amount',
+        'source',
     ];
 
     protected $casts = [

@@ -162,6 +162,17 @@ class DashboardCategoryHistoryTest extends TestCase
         $this->assertEquals(600, array_sum($response->viewData('monthLineBudget')));
         $this->assertEquals(600, $response->viewData('budgetComparisonData')[0]['budget']);
         $this->assertEquals(50, $response->viewData('budgetComparisonData')[0]['expense']);
+        $this->assertSame(8.3, $response->viewData('budgetComparisonData')[0]['percentage']);
+    }
+
+    public function test_budget_percentage_is_undefined_without_a_budget(): void
+    {
+        $food = $this->type('expense_types', 'Makanan');
+        $this->transaction('expenses', $food, '2026-01-16', 50);
+
+        $response = $this->get('/dashboard?mode=month&y=2026&m=1')->assertOk();
+        $this->assertNull($response->viewData('budgetComparisonData')[0]['percentage']);
+        $response->assertSee('Tanpa anggaran');
     }
 
     public function test_balance_is_a_snapshot_at_the_global_end_date(): void
