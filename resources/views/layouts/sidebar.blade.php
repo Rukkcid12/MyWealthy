@@ -1,14 +1,14 @@
 @php
 $groups = [
  'Utama'=>[
- ['grid','Dashboard','dashboard'],['pie-chart','Anggaran','anggaran.index']],
+ ['grid','Dashboard','dashboard']],
  'Transaksi'=>[
  ['wallet','Saldo Awal','saldo.awal.index'],['layers','Penyesuaian Saldo','saldo.penyesuaian.index'],['arrow-down-left-circle','Pemasukan','pemasukan.transaksi.index'],['arrow-up-right-circle','Pengeluaran','pengeluaran.transaksi.index'],['arrow-left-right','Pindah Dana','pindah-dana.create'],['gift','Hadiah','gifts.index'],
  ['journal-text','Utang & Piutang',[
  'Utang'=>'hp.payables.index','Piutang'=>'hp.receivables.index','Pembayaran'=>'payment.index','Penerimaan'=>'cash-receipts.index']]],
  'Pengelolaan'=>[
  ['bar-chart-line','Laporan',['Pemasukan'=>'reports.incomes','Pengeluaran'=>'reports.expenses','Mutasi akun'=>'reports.account-mutation']],
- ['database','Master Data',['User Account'=>'users.index','Master Bank'=>'cashbank.index','Kontak'=>'people.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index']]]
+ ['database','Master Data',['User Account'=>'users.index','Master Bank'=>'cashbank.index','Kontak'=>'people.index','Anggaran'=>'anggaran.index','Jenis pemasukan'=>'pemasukan.jenis.index','Jenis pengeluaran'=>'pengeluaran.jenis.index']]]
 ];
 $access = request()->attributes->get('menuAccess') ?? new App\Services\MenuAccess(auth()->user());
 $groups = $access->navigation($groups);

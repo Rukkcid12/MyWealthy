@@ -88,6 +88,7 @@ class BudgetController extends Controller
                 'month'           => $month,
                 'expense_type_id' => $typeId,
                 'amount'          => $amount,
+                'deleted_at'      => null,
                 'updated_at'      => now(),
                 'created_at'      => now(),
             ];
@@ -104,13 +105,13 @@ class BudgetController extends Controller
                 Budget::upsert(
                     $rows,
                     ['user_id', 'year', 'month', 'expense_type_id'],
-                    ['amount', 'updated_at']
+                    ['amount', 'deleted_at', 'updated_at']
                 );
             } else {
                 Budget::upsert(
                     $rows,
                     ['year', 'month', 'expense_type_id'],
-                    ['amount', 'updated_at']
+                    ['amount', 'deleted_at', 'updated_at']
                 );
             }
         }

@@ -102,6 +102,9 @@
                             <a href="{{ route('people.index') }}"
                                 class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('people.*') ? 'bg-gray-700' : '' }}">
                                 Kontak </a>
+                            <a href="{{ route('anggaran.index') }}"
+                                class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('anggaran.*') ? 'bg-gray-700' : '' }}">
+                                Anggaran</a>
                             <div class="border-t border-gray-700/50 my-1"></div>
                             <a href="{{ route('pemasukan.jenis.index') }}"
                                 class="block px-4 py-2 text-sm text-gray-100 hover:bg-gray-700 {{ request()->routeIs('pemasukan.jenis.*') ? 'bg-gray-700' : '' }}">Jenis
@@ -160,11 +163,6 @@
                                 Akun</a>
                         </div>
                     </div>
-
-                    {{-- Anggaran --}}
-                    <x-nav-link :href="route('anggaran.index')" :active="request()->routeIs('anggaran.index')" class="text-sm font-medium">
-                        Anggaran
-                    </x-nav-link>
 
                     {{-- ============ KADO============ --}}
                     <div class="relative">
@@ -284,7 +282,7 @@
             </div>
 
             {{-- ========= Master (collapsible) ========= --}}
-            <div x-data="{ mMaster: {{ request()->routeIs('cashbank.*') || request()->routeIs('people.*') || request()->routeIs('pemasukan.jenis.*') || request()->routeIs('pengeluaran.jenis.*') || request()->routeIs('users.*') ? 'true' : 'false' }} }"
+            <div x-data="{ mMaster: {{ request()->routeIs('cashbank.*') || request()->routeIs('people.*') || request()->routeIs('anggaran.*') || request()->routeIs('pemasukan.jenis.*') || request()->routeIs('pengeluaran.jenis.*') || request()->routeIs('users.*') ? 'true' : 'false' }} }"
                 class="border-t border-gray-700/60 pt-2 mt-2">
                 <button @click="mMaster=!mMaster"
                     class="w-full flex items-center justify-between px-1 py-2 text-sm font-medium text-gray-300 hover:text-white">
@@ -298,6 +296,7 @@
                     <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" @click="open=false">Akun Pengguna</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('cashbank.index')" :active="request()->routeIs('cashbank.*')" @click="open=false">Master Bank</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('people.index')" :active="request()->routeIs('people.*')" @click="open=false">Kontak</x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('anggaran.index')" :active="request()->routeIs('anggaran.*')" @click="open=false">Anggaran</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('pemasukan.jenis.index')" :active="request()->routeIs('pemasukan.jenis.*')" @click="open=false">Jenis Pemasukan</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('pengeluaran.jenis.index')" :active="request()->routeIs('pengeluaran.jenis.*')" @click="open=false">Jenis Pengeluaran</x-responsive-nav-link>
                 </div>
@@ -332,11 +331,6 @@
                     <x-responsive-nav-link :href="$urlAccountMut" :active="request()->routeIs('reports.account-mutation') || request()->routeIs('account-mutation')" @click="open=false">Mutasi Akun</x-responsive-nav-link>
                 </div>
             </div>
-
-            {{-- Anggaran --}}
-            <x-responsive-nav-link :href="route('anggaran.index')" :active="request()->routeIs('anggaran.index')" @click="open=false">
-                Anggaran
-            </x-responsive-nav-link>
 
             {{-- ========= Kado (MOBILE)======== --}}
             <div x-data="{ mGift: {{ request()->routeIs('gifts.*') ? 'true' : 'false' }} }"
