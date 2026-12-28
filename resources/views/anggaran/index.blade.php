@@ -3,7 +3,8 @@
         $access = request()->attributes->get('menuAccess');
         $canSave = $access?->allows('anggaran.store') ?? false;
         $monthName = \Carbon\Carbon::create(null, $month, 1)->translatedFormat('F');
-        $yearOptions = collect(range(now()->year - 2, now()->year + 5))->push($year)->unique()->sort()->values();
+        $localYear = \Carbon\CarbonImmutable::now('Asia/Jakarta')->year;
+        $yearOptions = collect(range($localYear - 2, $localYear + 5))->push($year)->unique()->sort()->values();
         $fieldClass = 'mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500';
     @endphp
 
@@ -77,17 +78,23 @@
                                 $savedBudget = $existing->get($cat->id);
                                 $existingAmount = $savedBudget?->amount;
                                 $prefill = $existingAmount === null ? '' : number_format((float) $existingAmount, 0, ',', '.');
+                                $selectedMode = old('mode.'.$cat->id, $savedBudget?->source === 'manual' ? 'manual' : 'auto');
                             @endphp
-                            <div class="rounded-xl border border-[var(--mw-line)] bg-[var(--mw-bg)]/40 p-4">
+                            <div class="budget-card rounded-xl border border-[var(--mw-line)] bg-[var(--mw-bg)]/40 p-4">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <label for="budget-{{ $cat->id }}" class="text-sm font-bold text-[var(--mw-ink)]">{{ $label }}</label>
                                     @if ($existingAmount !== null)
                                         <span class="rounded-full px-2.5 py-1 text-[11px] font-bold {{ $savedBudget->source === 'auto' ? 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-200' : 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-200' }}">{{ $savedBudget->source === 'auto' ? 'Otomatis · 12 bulan' : 'Manual' }}</span>
                                     @endif
                                 </div>
+                                <label for="budget-mode-{{ $cat->id }}" class="mt-3 block text-xs font-semibold text-[var(--mw-muted)]">Cara menentukan anggaran</label>
+                                <select id="budget-mode-{{ $cat->id }}" name="mode[{{ $cat->id }}]" @disabled(! $canSave) class="budget-mode mt-1 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500 disabled:opacity-70">
+                                    <option value="auto" @selected($selectedMode === 'auto')>Otomatis · rata-rata 12 bulan</option>
+                                    <option value="manual" @selected($selectedMode === 'manual')>Manual · tetapkan sendiri</option>
+                                </select>
                                 <div class="mt-3 flex">
                                     <span class="inline-flex items-center rounded-l-xl border border-r-0 border-[var(--mw-line)] bg-[var(--mw-paper)] px-4 text-sm font-bold text-[var(--mw-muted)]">Rp</span>
-                                    <input id="budget-{{ $cat->id }}" type="text" name="anggaran[{{ $cat->id }}]" value="{{ old('anggaran.'.$cat->id, $prefill) }}" inputmode="numeric" placeholder="0" @disabled(! $canSave) class="format-angka min-w-0 w-full rounded-r-xl border-[var(--mw-line)] bg-[var(--mw-paper)] px-3 py-2.5 text-right text-sm font-bold tabular-nums text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500 disabled:opacity-70">
+                                    <input id="budget-{{ $cat->id }}" type="text" name="anggaran[{{ $cat->id }}]" value="{{ old('anggaran.'.$cat->id, $prefill) }}" inputmode="numeric" placeholder="{{ $selectedMode === 'auto' ? 'Dihitung otomatis' : '0' }}" @readonly($selectedMode === 'auto') @disabled(! $canSave) class="format-angka min-w-0 w-full rounded-r-xl border-[var(--mw-line)] bg-[var(--mw-paper)] px-3 py-2.5 text-right text-sm font-bold tabular-nums text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500 read-only:opacity-70 disabled:opacity-70">
                                 </div>
                                 @error('anggaran.'.$cat->id)<p class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
                             </div>
@@ -95,9 +102,8 @@
                     </div>
                     @if ($canSave)
                         <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--mw-line)] pt-5">
-                            <p class="max-w-xl text-xs text-[var(--mw-muted)]">Isian baru yang kosong tidak disimpan. Mengosongkan anggaran tersimpan akan mengubahnya menjadi Rp 0 manual.</p>
+                            <p class="max-w-xl text-xs text-[var(--mw-muted)]">Pilih Manual untuk menetapkan nilai, termasuk Rp 0. Pilih Otomatis untuk memakai rata-rata 12 bulan. Isian manual yang kosong akan kembali otomatis.</p>
                             <div class="flex flex-wrap gap-2">
-                                <button id="btn-clear" type="button" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold text-[var(--mw-ink)] hover:bg-teal-50 dark:hover:bg-teal-900/20">Kosongkan isian</button>
                                 <button id="btn-zeros" type="button" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold text-[var(--mw-ink)] hover:bg-teal-50 dark:hover:bg-teal-900/20">Isi 0 yang kosong</button>
                                 <button type="submit" class="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-700">Simpan anggaran</button>
                             </div>
@@ -117,11 +123,20 @@
             const formatter = new Intl.NumberFormat('id-ID');
             const digits = value => String(value ?? '').replace(/[^\d]/g, '');
             const formatted = value => value === '' ? '' : formatter.format(Number(value));
+            const modeFor = input => input.closest('.budget-card').querySelector('.budget-mode');
             const updateTotal = () => {
                 total.textContent = 'Rp ' + formatter.format(inputs.reduce((sum, input) => sum + Number(digits(input.value) || 0), 0));
             };
             inputs.forEach(input => {
                 input.value = formatted(digits(input.value));
+                const mode = modeFor(input);
+                mode.addEventListener('change', () => {
+                    input.readOnly = mode.value === 'auto';
+                    input.placeholder = input.readOnly ? 'Dihitung otomatis' : '0';
+                    if (input.readOnly) input.value = '';
+                    else { input.focus(); input.select(); }
+                    updateTotal();
+                });
                 input.addEventListener('input', () => {
                     input.value = formatted(digits(input.value));
                     updateTotal();
@@ -129,13 +144,14 @@
                 input.addEventListener('focus', () => input.select());
             });
             updateTotal();
-            document.getElementById('btn-clear')?.addEventListener('click', () => {
-                inputs.forEach(input => { input.value = ''; });
-                updateTotal();
-            });
             document.getElementById('btn-zeros')?.addEventListener('click', () => {
                 inputs.forEach(input => {
-                    if (!digits(input.value)) input.value = '0';
+                    if (!digits(input.value)) {
+                        modeFor(input).value = 'manual';
+                        input.readOnly = false;
+                        input.placeholder = '0';
+                        input.value = '0';
+                    }
                 });
                 updateTotal();
             });

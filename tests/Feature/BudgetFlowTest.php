@@ -141,6 +141,65 @@ class BudgetFlowTest extends TestCase
         $this->assertDatabaseHas('budgets', ['expense_type_id' => $travel->id, 'amount' => 300, 'source' => 'auto']);
     }
 
+    public function test_explicit_manual_value_even_when_equal_or_zero_is_not_overwritten(): void
+    {
+        Carbon::setTestNow(CarbonImmutable::parse('2027-01-02 10:00:00', 'Asia/Jakarta'));
+        $type = ExpenseType::create(['name' => 'Makanan', 'description' => '-']);
+        $this->addExpense($type->id, '2026-12-10', 1200);
+        $target = CarbonImmutable::parse('2027-01-01', 'Asia/Jakarta');
+        $generator = app(BudgetAutoGenerator::class);
+        $generator->generate($target);
+
+        $this->post(route('anggaran.store'), [
+            'year' => 2027, 'month' => 1,
+            'mode' => [$type->id => 'manual'], 'anggaran' => [$type->id => '100'],
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('budgets', ['expense_type_id' => $type->id, 'amount' => 100, 'source' => 'manual']);
+
+        $this->addExpense($type->id, '2026-12-15', 1200);
+        $generator->generate($target, force: true);
+        $this->assertDatabaseHas('budgets', ['expense_type_id' => $type->id, 'amount' => 100, 'source' => 'manual']);
+
+        $this->post(route('anggaran.store'), [
+            'year' => 2027, 'month' => 1,
+            'mode' => [$type->id => 'auto'], 'anggaran' => [$type->id => ''],
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('budgets', ['expense_type_id' => $type->id, 'amount' => 200, 'source' => 'auto']);
+
+        $this->post(route('anggaran.store'), [
+            'year' => 2027, 'month' => 1,
+            'mode' => [$type->id => 'manual'], 'anggaran' => [$type->id => '0'],
+        ])->assertSessionHasNoErrors();
+        $generator->generate($target, force: true);
+        $this->assertDatabaseHas('budgets', ['expense_type_id' => $type->id, 'amount' => 0, 'source' => 'manual']);
+
+        $this->post(route('anggaran.store'), [
+            'year' => 2027, 'month' => 1,
+            'mode' => [$type->id => 'manual'], 'anggaran' => [$type->id => ''],
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('budgets', ['expense_type_id' => $type->id, 'amount' => 200, 'source' => 'auto']);
+    }
+
+    public function test_automatic_mode_leaves_no_budget_without_history_or_for_a_future_month(): void
+    {
+        Carbon::setTestNow(CarbonImmutable::parse('2027-01-02 10:00:00', 'Asia/Jakarta'));
+        $type = ExpenseType::create(['name' => 'Belum dipakai', 'description' => '-']);
+
+        foreach ([1, 2] as $month) {
+            $this->post(route('anggaran.store'), [
+                'year' => 2027, 'month' => $month,
+                'mode' => [$type->id => 'manual'], 'anggaran' => [$type->id => '0'],
+            ])->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('budgets', ['year' => 2027, 'month' => $month, 'expense_type_id' => $type->id, 'source' => 'manual']);
+
+            $this->post(route('anggaran.store'), [
+                'year' => 2027, 'month' => $month,
+                'mode' => [$type->id => 'auto'], 'anggaran' => [$type->id => ''],
+            ])->assertSessionHasNoErrors();
+            $this->assertDatabaseMissing('budgets', ['year' => 2027, 'month' => $month, 'expense_type_id' => $type->id]);
+        }
+    }
+
     public function test_opening_dashboard_generates_current_month_even_without_scheduler(): void
     {
         Carbon::setTestNow(CarbonImmutable::parse('2027-01-02 10:00:00', 'Asia/Jakarta'));

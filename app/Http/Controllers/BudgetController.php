@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Carbon\CarbonImmutable;
 use App\Models\Budget;
 use App\Models\ExpenseType;
 use App\Services\BudgetAutoGenerator;
@@ -17,10 +19,11 @@ class BudgetController extends Controller
     public function index(Request $request, BudgetAutoGenerator $autoBudgets)
     {
         $autoBudgets->ensureCurrentMonth();
-        $month = (int) ($request->get('month') ?: now()->month);
-        $year  = (int) ($request->get('year')  ?: now()->year);
-        $month = $month >= 1 && $month <= 12 ? $month : now()->month;
-        $year = $year >= 2000 && $year <= 2100 ? $year : now()->year;
+        $today = CarbonImmutable::now('Asia/Jakarta');
+        $month = (int) ($request->get('month') ?: $today->month);
+        $year  = (int) ($request->get('year')  ?: $today->year);
+        $month = $month >= 1 && $month <= 12 ? $month : $today->month;
+        $year = $year >= 2000 && $year <= 2100 ? $year : $today->year;
 
         // Deteksi kolom label yang tersedia di expense_types
         $labelColumn = null;
@@ -65,12 +68,14 @@ class BudgetController extends Controller
      * Simpan/update anggaran.
      * Request: month, year, anggaran[expense_type_id] = "900.000"
      */
-    public function store(Request $request)
+    public function store(Request $request, BudgetAutoGenerator $autoBudgets)
     {
         $request->validate([
             'month'    => 'required|integer|min:1|max:12',
             'year'     => 'required|integer|min:2000|max:2100',
             'anggaran' => 'array',
+            'mode' => 'array',
+            'mode.*' => 'in:auto,manual',
         ]);
 
         $month  = (int) $request->input('month');
@@ -80,6 +85,7 @@ class BudgetController extends Controller
         // Id kategori yang valid
         $validIds = ExpenseType::pluck('id')->all();
         $input    = (array) $request->input('anggaran', []);
+        $modes    = (array) $request->input('mode', []);
         $hasOwner = Schema::hasColumn('budgets', 'user_id');
         $hasSource = Schema::hasColumn('budgets', 'source');
         $existing = Budget::query()->where('year', $year)->where('month', $month)
@@ -87,15 +93,24 @@ class BudgetController extends Controller
             ->get()->keyBy('expense_type_id');
 
         $rows = [];
-        foreach ($input as $typeId => $rawValue) {
+        $automaticIds = [];
+        foreach (array_unique(array_merge(array_keys($input), array_keys($modes))) as $typeId) {
             $typeId = (int) $typeId;
+            $rawValue = $input[$typeId] ?? null;
             if (!in_array($typeId, $validIds, true) || (! is_scalar($rawValue) && $rawValue !== null)) continue;
 
             $current = $existing->get($typeId);
-            if (trim((string) $rawValue) === '' && ! $current) continue;
+            $mode = $modes[$typeId] ?? null;
+            if ($mode === 'auto' || trim((string) $rawValue) === '') {
+                if ($hasSource && (! $current || $current->source !== 'auto')) {
+                    $automaticIds[] = (string) $typeId;
+                }
+                continue;
+            }
 
             $amount = $this->parseRupiahToInt($rawValue);
-            if ($current && $current->deleted_at === null && (int) round((float) $current->amount) === $amount) continue;
+            if ($current && $current->deleted_at === null && (int) round((float) $current->amount) === $amount
+                && ($mode !== 'manual' || ! $hasSource || $current->source === 'manual')) continue;
 
             $row = [
                 'year'            => $year,
@@ -117,23 +132,21 @@ class BudgetController extends Controller
             $rows[] = $row;
         }
 
-        if (!empty($rows)) {
-            $updates = ['amount', 'deleted_at', 'updated_at'];
-            if ($hasSource) $updates[] = 'source';
-            if ($hasOwner) {
-                Budget::upsert(
-                    $rows,
-                    ['user_id', 'year', 'month', 'expense_type_id'],
-                    $updates
-                );
-            } else {
-                Budget::upsert(
-                    $rows,
-                    ['year', 'month', 'expense_type_id'],
+        DB::transaction(function () use ($rows, $automaticIds, $hasSource, $hasOwner, $autoBudgets, $month, $year, $userId) {
+            if (!empty($rows)) {
+                $updates = ['amount', 'deleted_at', 'updated_at'];
+                if ($hasSource) $updates[] = 'source';
+                Budget::upsert($rows,
+                    $hasOwner ? ['user_id', 'year', 'month', 'expense_type_id'] : ['year', 'month', 'expense_type_id'],
                     $updates
                 );
             }
-        }
+
+            $target = CarbonImmutable::create($year, $month, 1, 0, 0, 0, 'Asia/Jakarta');
+            foreach ($automaticIds as $typeId) {
+                $autoBudgets->restoreAutomatic($target, (string) $userId, $typeId);
+            }
+        });
 
         return back()->with('success', 'Anggaran berhasil disimpan.');
     }
