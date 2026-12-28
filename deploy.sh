@@ -2,7 +2,8 @@
 set -Eeuo pipefail
 umask 077
 
-# MyWealthy: deployment two-phase for cPanel without SSH.
+# MyWealthy: routine auto deployment for cPanel without SSH.
+# auto     = prepare, dry-run, finalize if no ending-balance change is reported
 # prepare  = prepare vendor, deploy code, migrate, IAM, rollback-only dry-run
 # finalize = approved recalculation, consistency checks, reopen application
 # Neither phase creates or restores a database backup. Export it separately.
@@ -10,6 +11,7 @@ umask 077
 BASE="/home/mywealth1"
 SRC="$BASE/repositories/MyWealthy"
 DEST="$BASE/MyWealthy.biz.id"
+WEBROOT="$BASE/public_html"
 PHP="/opt/alt/php85/usr/bin/php"
 COMPOSER="$BASE/tools/composer.phar"
 ADMIN_FILE="$BASE/mywealthy-admin-email.txt"
@@ -23,13 +25,18 @@ STAGE="Initialization"
 CREATED_ACTIVE=0
 KEEP_ACTIVE=0
 LOCK_ACQUIRED=0
+REVIEW_REQUIRED=0
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
     local result=$?
     trap - EXIT
-    if [ "$result" -ne 0 ]; then
+    if [ "$REVIEW_REQUIRED" -eq 1 ]; then
+        echo "=== DEPLOYMENT PAUSED - APPROVAL REQUIRED ==="
+        echo "Application remains in maintenance mode. Read the dry-run result; do not repeat auto."
+        echo "After verification, run finalize only (explicit approval)."
+    elif [ "$result" -ne 0 ]; then
         echo "=== DEPLOYMENT FAILED ==="
         echo "Stage: $STAGE; exit: $result"
         if [ "$CREATED_ACTIVE" -eq 1 ] && [ "$KEEP_ACTIVE" -eq 0 ]; then
@@ -48,10 +55,11 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-case "$MODE" in prepare|finalize) ;; *) fail "Usage: deploy.sh prepare|finalize" ;; esac
+case "$MODE" in auto|prepare|finalize) ;; *) fail "Usage: deploy.sh auto|prepare|finalize" ;; esac
 [ -x "$PHP" ] || fail "PHP 8.5 CLI unavailable: $PHP"
 [ -d "$DEST" ] && [ -f "$DEST/.env" ] || fail "Production/.env not found."
 [ -f "$DEST/vendor/autoload.php" ] || fail "Production vendor not found."
+[ -d "$WEBROOT" ] && [ -f "$WEBROOT/index.php" ] || fail "Expected web document root/index.php missing."
 mkdir -p "$STATE"
 chmod 700 "$STATE"
 mkdir "$LOCK" 2>/dev/null || fail "Deployment locked. If stale, confirm no task is running before removing lock."
@@ -154,6 +162,38 @@ swap_path() {
     echo "Deployed: $rel"
 }
 
+# Publish ONLY the staged Vite build to the separate document root. Never copy .env, vendor, storage, index.php or .htaccess into public_html.
+swap_web_build() {
+    local old="$PREVIOUS/public_html/build" new="$ACTIVE/web-build.next"
+    [ -f "$new/manifest.json" ] || fail "Staged web build missing."
+    mkdir -p "$(dirname "$old")"
+    if [ -e "$WEBROOT/build" ] || [ -L "$WEBROOT/build" ]; then
+        mv "$WEBROOT/build" "$old"
+    fi
+    if ! mv "$new" "$WEBROOT/build"; then
+        if [ -e "$old" ] || [ -L "$old" ]; then mv "$old" "$WEBROOT/build" || true; fi
+        fail "Unable to publish Vite web build."
+    fi
+    echo "Deployed: public_html/build"
+}
+
+verify_web_build() {
+    cmp -s "$DEST/public/build/manifest.json" "$WEBROOT/build/manifest.json" || fail "Laravel and web manifest differ or are missing."
+    "$PHP" -r '
+        $app=$argv[1]; $web=$argv[2];
+        $manifest=json_decode(file_get_contents($app."/manifest.json"), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($manifest as $entry) {
+            foreach (array_merge(isset($entry["file"]) ? [$entry["file"]] : [], $entry["css"] ?? [], $entry["assets"] ?? []) as $asset) {
+                $a=$app."/".$asset; $b=$web."/".$asset;
+                if (!is_file($a) || !is_file($b) || !is_readable($b) || hash_file("sha256",$a)!==hash_file("sha256",$b)) {
+                    fwrite(STDERR,"Web build mismatch: ".$asset.PHP_EOL); exit(1);
+                }
+            }
+        }
+        echo "Laravel and public_html Vite assets match".PHP_EOL;
+    ' "$DEST/public/build" "$WEBROOT/build"
+}
+
 # Avoid optimize:clear/cache:clear, which can flush shared/default app data and locks.
 clear_generated_cache() {
     cd "$DEST"
@@ -202,7 +242,7 @@ echo "=== MYWEALTHY DEPLOYMENT: $MODE ==="
 date
 "$PHP" -v
 
-if [ "$MODE" = "prepare" ]; then
+if [ "$MODE" = "prepare" ] || [ "$MODE" = "auto" ]; then
     STAGE="Source validation"
     [ ! -e "$ACTIVE" ] || fail "An unfinished deployment exists. Review its state; do not repeat prepare."
     [ -f "$COMPOSER" ] || fail "Composer PHAR not found."
@@ -239,6 +279,10 @@ if [ "$MODE" = "prepare" ]; then
         echo "Vite manifest assets OK\n";
     ' "$RELEASE/public/build"
 
+    # Prepare the second copy while the site is still live. cp -a keeps Git asset modes.
+    STAGE="Web asset staging"
+    cp -a "$RELEASE/public/build" "$ACTIVE/web-build.next"
+
     STAGE="Production and IAM preflight"
     db_fingerprint "$ACTIVE/db.before"
     if [ -f "$ADMIN_FILE" ]; then
@@ -273,6 +317,10 @@ if [ "$MODE" = "prepare" ]; then
     for rel in "${paths[@]}" vendor; do swap_path "$rel"; done
     mkdir -p "$DEST/bootstrap/cache"
 
+    STAGE="Web frontend deployment"
+    swap_web_build
+    verify_web_build
+
     STAGE="Generated Laravel cache and database identity"
     clear_generated_cache
     check_same_db
@@ -294,17 +342,26 @@ if [ "$MODE" = "prepare" ]; then
 
     STAGE="Bank dry-run"
     check_ledger_engines
-    "$PHP" artisan bank:rebuild --dry-run --no-interaction
+    "$PHP" artisan bank:rebuild --dry-run --no-interaction --no-ansi | tee "$ACTIVE/bank-dry-run.log"
     assert_maintenance
     write_status ready
-    echo "=== PREPARE SUCCESS - AWAITING REBUILD APPROVAL ==="
     echo "Migrations and IAM applied; simulated rebuild rolled back."
-    echo "Application remains in maintenance mode. Review log before finalize."
-    date
-    exit 0
+    if [ "$MODE" = "prepare" ]; then
+        echo "=== PREPARE SUCCESS - AWAITING REBUILD APPROVAL ==="
+        echo "Application remains in maintenance mode. Review log before finalize."
+        date
+        exit 0
+    fi
+
+    # Fail closed if output changes, is ambiguous, or reports any changed balance.
+    if ! grep -Eq "^Simulasi: [0-9]+ akun bank diperiksa; 0 saldo akhir berubah\.[[:space:]]*$" "$ACTIVE/bank-dry-run.log" || [ "$(grep -c "^Simulasi:" "$ACTIVE/bank-dry-run.log" || true)" -ne 1 ]; then
+        REVIEW_REQUIRED=1
+        exit 20
+    fi
+    echo "Dry-run reported no ending-balance changes; continuing with automatic rebuild."
 fi
 
-# FINALIZE: Explicit operator action after reviewing prepare log.
+# FINALIZE: Explicit approval or auto mode with a passed dry-run gate.
 KEEP_ACTIVE=1
 STAGE="Rebuild approval/state validation"
 [ -f "$ACTIVE/status" ] || fail "No prepared deployment found."
@@ -325,6 +382,7 @@ fi
 
 STAGE="Final verification"
 verify_ledger
+verify_web_build
 "$PHP" artisan migrate:status --no-interaction
 clear_generated_cache
 assert_maintenance

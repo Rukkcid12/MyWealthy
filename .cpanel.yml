@@ -1,4 +1,4 @@
 ---
 deployment:
   tasks:
-    - /bin/bash /home/mywealth1/repositories/MyWealthy/deploy.sh finalize > /home/mywealth1/logs/mywealthy-deployment-finalize.log 2>&1
+    - /bin/bash /home/mywealth1/repositories/MyWealthy/deploy.sh auto > /home/mywealth1/logs/mywealthy-deployment.log 2>&1
