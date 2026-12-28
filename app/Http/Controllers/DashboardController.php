@@ -17,6 +17,8 @@ use App\Models\Budget;
 use App\Models\Receivable;
 use App\Models\Payable;
 use App\Services\Dashboard\CategoryHistoryService;
+use App\Services\Dashboard\DashboardPeriod;
+use App\Services\Dashboard\DashboardSnapshot;
 
 class DashboardController extends Controller
 {
@@ -25,24 +27,22 @@ class DashboardController extends Controller
         // ==========================================================
         // [1] PARAMETER FILTER UTAMA
         // ==========================================================
-        $mode = $request->string('mode', 'month')->toString();
+        $period = DashboardPeriod::fromRequest($request);
+        $mode = $period->mode;
         $uid  = $request->input('uid', 'all');
-        $ySel = (int) $request->input('y', now()->year);
-        $mSel = (int) $request->input('m', now()->month);
+        $ySel = $period->year;
+        $mSel = $period->month;
 
         // ==========================================================
         // [2] RANGE WAKTU & TEKS PERIODE
         // ==========================================================
-        if ($mode === 'year') {
-            $startDate = Carbon::create($ySel, 1, 1)->startOfYear();
-            $endDate   = (clone $startDate)->endOfYear();
-            $displayPeriod = "Tahun {$ySel}";
-        } else {
-            $startDate = Carbon::create($ySel, $mSel, 1)->startOfMonth();
-            $endDate   = (clone $startDate)->endOfMonth();
-            $displayPeriod = $startDate->isoFormat('MMMM Y');
-            $mode = 'month';
-        }
+        $startDate = $period->start;
+        $endDate = $period->end;
+        $displayPeriod = $period->label();
+        $periodError = $period->error;
+        $dateFrom = $startDate->toDateString();
+        $dateTo = $endDate->toDateString();
+        $singleMonth = $startDate->format('Y-m') === $endDate->format('Y-m');
 
         // ==========================================================
         // [3] BASE QUERY DENGAN FILTER USER
@@ -60,7 +60,8 @@ class DashboardController extends Controller
         $incQ = Income::withoutGlobalScopes()->when($uid !== 'all', fn($q) => $q->where('user_id', $uid))->when(Schema::hasColumn('incomes', 'deleted_at'), fn($q) => $q->whereNull('deleted_at'));
         $expQ = Expense::withoutGlobalScopes()->when($uid !== 'all', fn($q) => $q->where('user_id', $uid))->when(Schema::hasColumn('expenses', 'deleted_at'), fn($q) => $q->whereNull('deleted_at'));
         $rcvQ = Receivable::withoutGlobalScopes()->when($uid !== 'all', fn($q) => $q->where('user_id', $uid));
-        $budQ = Budget::withoutGlobalScopes()->when($uid !== 'all', function ($q) use ($uid) {
+        $budQ = Budget::withoutGlobalScopes()->when(Schema::hasColumn('budgets', 'deleted_at'), fn ($q) => $q->whereNull('budgets.deleted_at'))
+            ->when($uid !== 'all', function ($q) use ($uid) {
             if (Schema::hasColumn((new Budget)->getTable(), 'user_id')) {
                 $q->where('user_id', $uid);
             } elseif (Schema::hasColumn((new Budget)->getTable(), 'owner_id')) {
@@ -71,44 +72,30 @@ class DashboardController extends Controller
         // ==========================================================
         // [4] - [7] KPI, NET WORTH, BURN RATE
         // ==========================================================
-        $totalBalance = (clone $obQ)->sum('current_amount');
+        $accountBalances = DashboardSnapshot::accounts($obQ, $endDate);
+        $totalBalance = round(array_sum(array_column($accountBalances, 'balance')), 2);
         $totalIncome  = (clone $incQ)->whereBetween('transaction_date', [$startDate, $endDate])->sum('amount');
         $totalExpense = (clone $expQ)->whereBetween('transaction_date', [$startDate, $endDate])->sum('amount');
-        $periodDays   = $startDate->diffInDays($endDate) + 1;
+        $periodDays   = $startDate->diffInDays($endDate->copy()->startOfDay()) + 1;
         $today        = now();
-        $elapsedDays  = ($today->between($startDate, $endDate)) ? ($startDate->diffInDays($today) + 1) : $periodDays;
+        $elapsedDays  = ($today->between($startDate, $endDate)) ? ($startDate->diffInDays($today->copy()->startOfDay()) + 1) : $periodDays;
         $elapsedDays  = max(1, $elapsedDays);
         $burnRateDaily   = $totalExpense / $elapsedDays;
-        if ($mode === 'month') {
-            $monthsInPeriod = 1;
-        } else {
-            $monthsInPeriod = 12;
+        $monthsInPeriod = 0;
+        for ($monthDate = $startDate->copy()->startOfMonth(); $monthDate->lte($endDate); $monthDate->addMonth()) {
+            $overlapStart = $monthDate->copy()->max($startDate);
+            $overlapEnd = $monthDate->copy()->endOfMonth()->min($endDate);
+            $monthsInPeriod += ($overlapStart->diffInDays($overlapEnd->copy()->startOfDay()) + 1) / $monthDate->daysInMonth;
         }
         $burnRateMonthly = $totalExpense / max(1, $monthsInPeriod);
         $daysCashOnHand = $burnRateDaily > 0 ? floor($totalBalance / $burnRateDaily) : 0;
         $monthsCashOnHand = $burnRateMonthly > 0 ? floor($totalBalance / $burnRateMonthly) : 0;
         $assetsCash = $totalBalance;
         
-        $assetsReceivableQ = (clone $rcvQ);
-        $rcvTable = (new Receivable)->getTable();
-        
-        // Exclude status yang sudah lunas / selesai
-        if (Schema::hasColumn($rcvTable, 'status')) {
-            $inactiveStatuses = ['paid', 'lunas', 'closed', 'selesai'];
-            $assetsReceivableQ->whereNotIn('status', $inactiveStatuses);
-        }
-        
-        // Hitung sisa outstanding = pokok - sudah dibayar
-        $assetsReceivable = (float) $assetsReceivableQ
-            ->selectRaw('SUM(CASE WHEN loan_amount > COALESCE(payment_amount, 0) THEN loan_amount - COALESCE(payment_amount, 0) ELSE 0 END) as total_outstanding')
-            ->value('total_outstanding');
-        
-        $assetsReceivable = $assetsReceivable ?? 0;
+        $assetsReceivable = DashboardSnapshot::outstanding($rcvQ, 'cash_receipts', 'receivable_id', $endDate);
         $debtQ = Payable::withoutGlobalScopes()->when($uid !== 'all', fn ($q) => $q->where('user_id', $uid))
             ->whereNull('deleted_at');
-        $totalDebt = (float) $debtQ
-            ->selectRaw('SUM(CASE WHEN loan_amount > COALESCE(payment_amount, 0) THEN loan_amount - COALESCE(payment_amount, 0) ELSE 0 END) as total_outstanding')
-            ->value('total_outstanding');
+        $totalDebt = DashboardSnapshot::outstanding($debtQ, 'payments', 'payable_id', $endDate);
         $netWorth = $assetsCash + $assetsReceivable - $totalDebt;
 
         // ==========================================================
@@ -121,28 +108,41 @@ class DashboardController extends Controller
         $sqlite = DB::connection()->getDriverName() === 'sqlite';
         $monthSql = $sqlite ? "CAST(strftime('%m', transaction_date) AS INTEGER)" : 'MONTH(transaction_date)';
         $yearSql = $sqlite ? "CAST(strftime('%Y', transaction_date) AS INTEGER)" : 'YEAR(transaction_date)';
-        $periodSql = $sqlite ? "CAST(strftime('%m', period) AS INTEGER)" : 'MONTH(period)';
-        $incYear = (clone $incQ)->selectRaw("$monthSql m, SUM(amount) total")->whereYear('transaction_date', $ySel)->groupBy('m')->pluck('total', 'm');
-        $expYear = (clone $expQ)->selectRaw("$monthSql m, SUM(amount) total")->whereYear('transaction_date', $ySel)->groupBy('m')->pluck('total', 'm');
+        $incomeByDate = (clone $incQ)->selectRaw('DATE(transaction_date) d, SUM(amount) total')
+            ->whereBetween('transaction_date', [$startDate, $endDate])->groupBy('d')->pluck('total', 'd');
+        $expenseByDate = (clone $expQ)->selectRaw('DATE(transaction_date) d, SUM(amount) total')
+            ->whereBetween('transaction_date', [$startDate, $endDate])->groupBy('d')->pluck('total', 'd');
         $budgetTable = (new Budget)->getTable();
         if (Schema::hasColumn($budgetTable, 'year') && Schema::hasColumn($budgetTable, 'month')) {
-            $budYear = (clone $budQ)->selectRaw('month m, SUM(amount) total')->where('year', $ySel)->groupBy('m')->pluck('total', 'm');
+            $budgetEntries = (clone $budQ)->whereBetween('year', [$startDate->year, $endDate->year])->get(['year', 'month', 'amount']);
+            $budgetByMonth = $budgetEntries->groupBy(fn ($row) => sprintf('%04d-%02d', $row->year, $row->month))
+                ->map(fn ($rows) => (float) $rows->sum('amount'));
         } else {
-            $budYear = (clone $budQ)->selectRaw("$periodSql m, SUM(amount) total")->whereYear('period', $ySel)->groupBy('m')->pluck('total', 'm');
+            $budgetEntries = (clone $budQ)->whereBetween('period', [$startDate->copy()->startOfMonth(), $endDate])->get(['period', 'amount']);
+            $budgetByMonth = $budgetEntries->groupBy(fn ($row) => Carbon::parse($row->period)->format('Y-m'))
+                ->map(fn ($rows) => (float) $rows->sum('amount'));
         }
-        for ($m = 1; $m <= 12; $m++) {
-            $monthLineLabels[]  = Carbon::create($ySel, $m, 1)->isoFormat('MMM');
-            $monthLineBudget[]  = (int) ($budYear[$m] ?? 0);
-            $monthLineIncome[]  = (int) ($incYear[$m] ?? 0);
-            $monthLineExpense[] = (int) ($expYear[$m] ?? 0);
+        $cashBuckets = [];
+        foreach (CarbonPeriod::create($startDate, $endDate) as $date) {
+            $key = $singleMonth ? $date->toDateString() : $date->format('Y-m');
+            $cashBuckets[$key]['budget'] = ($cashBuckets[$key]['budget'] ?? 0)
+                + (float) ($budgetByMonth[$date->format('Y-m')] ?? 0) / $date->daysInMonth;
+            $cashBuckets[$key]['income'] = ($cashBuckets[$key]['income'] ?? 0) + (float) ($incomeByDate[$date->toDateString()] ?? 0);
+            $cashBuckets[$key]['expense'] = ($cashBuckets[$key]['expense'] ?? 0) + (float) ($expenseByDate[$date->toDateString()] ?? 0);
+        }
+        foreach ($cashBuckets as $key => $bucket) {
+            $monthLineLabels[] = $singleMonth ? Carbon::parse($key)->format('d M') : Carbon::parse($key.'-01')->format('M Y');
+            $monthLineBudget[] = round($bucket['budget'], 2);
+            $monthLineIncome[] = round($bucket['income'], 2);
+            $monthLineExpense[] = round($bucket['expense'], 2);
         }
 
         // ==========================================================
         // [9] & [10] PIE CHARTS
         // ==========================================================
-        $pieRows = (clone $obQ)->select('name', 'current_amount')->where('current_amount', '>', 0)->orderByDesc('current_amount')->get();
+        $pieRows = collect($accountBalances)->filter(fn ($row) => $row['balance'] > 0)->sortByDesc('balance')->values();
         $pieLabels = $pieRows->pluck('name')->values();
-        $pieValues = $pieRows->pluck('current_amount')->map(fn($v) => (float) $v)->values();
+        $pieValues = $pieRows->pluck('balance')->values();
         $pieExpenseRows = (clone $expQ)->whereBetween('transaction_date', [$startDate, $endDate])->when(Schema::hasTable('expense_types'), function ($q) {
             $q->leftJoin('expense_types', 'expense_types.id', '=', 'expenses.expense_type_id')->selectRaw("COALESCE(expense_types.name, 'Tanpa Jenis') AS name, SUM(expenses.amount) AS total")->groupBy('name')->havingRaw('SUM(expenses.amount) > 0');
         }, function ($q) {
@@ -162,21 +162,18 @@ class DashboardController extends Controller
         $yearlyHeatmapData = [];
         $maxYearlyExpense = 0;
 
-        if ($mode === 'month') {
-            // Data untuk heatmap bulanan (harian)
-            $heatmapMeta = ['year' => $ySel, 'month' => $mSel, 'firstWeekday' => (int) Carbon::create($ySel, $mSel, 1)->dayOfWeek, 'days' => $startDate->daysInMonth];
+        if ($singleMonth) {
+            // Untuk rentang satu bulan, tampilkan hanya tanggal yang dipilih.
+            $heatmapMeta = ['year' => $startDate->year, 'month' => $startDate->month, 'firstWeekday' => (int) $startDate->dayOfWeek];
             $expPerDay = (clone $expQ)->selectRaw('DATE(transaction_date) d, SUM(amount) total')->whereBetween('transaction_date', [$startDate, $endDate])->groupBy('d')->pluck('total', 'd');
-            for ($day = 1; $day <= $startDate->daysInMonth; $day++) {
-                $dateStr = Carbon::create($ySel, $mSel, $day)->toDateString();
-                $heatmap[] = ['day' => $day, 'value' => (int) ($expPerDay[$dateStr] ?? 0)];
+            foreach (CarbonPeriod::create($startDate, $endDate) as $date) {
+                $heatmap[] = ['day' => $date->day, 'value' => (int) ($expPerDay[$date->toDateString()] ?? 0)];
             }
-        } else { // mode === 'year'
-            // Data untuk heatmap tahunan (bulanan)
-            $startYear = $ySel - 4; // Ambil data 5 tahun terakhir
+        } else {
+            // Untuk rentang lebih panjang, kelompokkan per bulan dalam tahun terpilih.
             $yearlyExpenseAgg = (clone $expQ)
                 ->selectRaw("$yearSql as year, $monthSql as month, SUM(amount) as total")
-                ->whereYear('transaction_date', '>=', $startYear)
-                ->whereYear('transaction_date', '<=', $ySel)
+                ->whereBetween('transaction_date', [$startDate, $endDate])
                 ->groupBy('year', 'month')
                 ->get();
 
@@ -191,13 +188,22 @@ class DashboardController extends Controller
         // [13] DATA UNTUK GRAFIK PERBANDINGAN ANGGARAN
         // ==========================================================
         $budgetComparisonData = [];
-        if ($mode === 'month' && Schema::hasTable('budgets') && Schema::hasTable('expense_types')) {
-            // 1. Ambil Anggaran per jenis untuk bulan terpilih
-            $budgets = (clone $budQ)->where('year', $ySel)->where('month', $mSel)
+        if (Schema::hasTable('budgets') && Schema::hasTable('expense_types')
+            && Schema::hasColumn('budgets', 'year') && Schema::hasColumn('budgets', 'month')) {
+            $budgetRows = (clone $budQ)->whereBetween('budgets.year', [$startDate->year, $endDate->year])
                 ->join('expense_types', 'budgets.expense_type_id', '=', 'expense_types.id')
-                ->pluck('budgets.amount', 'expense_types.name');
+                ->get(['expense_types.name', 'budgets.year', 'budgets.month', 'budgets.amount']);
+            $budgets = [];
+            foreach ($budgetRows as $row) {
+                $monthStart = Carbon::create((int) $row->year, (int) $row->month, 1)->startOfDay();
+                $overlapStart = $monthStart->copy()->max($startDate);
+                $overlapEnd = $monthStart->copy()->endOfMonth()->min($endDate);
+                if ($overlapStart->gt($overlapEnd)) continue;
+                $fraction = ($overlapStart->diffInDays($overlapEnd->copy()->startOfDay()) + 1) / $monthStart->daysInMonth;
+                $budgets[$row->name] = ($budgets[$row->name] ?? 0) + (float) $row->amount * $fraction;
+            }
 
-            // 2. Ambil Realisasi Pengeluaran per jenis untuk bulan terpilih
+            // Realisasi menggunakan tanggal transaksi dalam rentang global.
             $expenses = (clone $expQ)->whereBetween('transaction_date', [$startDate, $endDate])
                 ->join('expense_types', 'expenses.expense_type_id', '=', 'expense_types.id')
                 ->selectRaw('expense_types.name, SUM(expenses.amount) as total')
@@ -205,10 +211,10 @@ class DashboardController extends Controller
                 ->pluck('total', 'name');
 
             // 3. Gabungkan data
-            $allCategoryNames = $budgets->keys()->merge($expenses->keys())->unique();
+            $allCategoryNames = collect(array_keys($budgets))->merge($expenses->keys())->unique();
 
             foreach ($allCategoryNames as $name) {
-                $budgetAmount = (float)($budgets[$name] ?? 0);
+                $budgetAmount = round((float)($budgets[$name] ?? 0), 2);
                 $expenseAmount = (float)($expenses[$name] ?? 0);
 
                 if ($budgetAmount == 0 && $expenseAmount == 0) continue;
@@ -228,7 +234,7 @@ class DashboardController extends Controller
         // [14] DATA DROPDOWN USER
         // ==========================================================
         $users = User::select('id', 'name')->orderBy('name')->get();
-        $categoryHistory = CategoryHistoryService::build($request, clone $expQ, clone $incQ);
+        $categoryHistory = CategoryHistoryService::build($request, clone $expQ, clone $incQ, $period);
 
         // ==========================================================
         // [15] KIRIM KE VIEW
@@ -239,6 +245,10 @@ class DashboardController extends Controller
             'ySel',
             'mSel',
             'displayPeriod',
+            'periodError',
+            'dateFrom',
+            'dateTo',
+            'singleMonth',
             'totalIncome',
             'totalExpense',
             'totalBalance',

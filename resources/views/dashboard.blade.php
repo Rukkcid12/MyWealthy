@@ -31,14 +31,22 @@
 <div id="overview">
     <div class="mwHeading">
         <div><h1>Ringkasan keuangan</h1>
-        <p>{{ $uid === 'all' ? 'Semua anggota' : $userLabel }} · {{ $mode === 'year' ? $ySel : Carbon\Carbon::create($ySel,$mSel,1)->locale('id')->translatedFormat('F Y') }}</p></div>
-        <details class="mwFilter">
-            <summary><i class="mw-icon icon-calendar3"></i> Filter periode <i class="mw-icon icon-chevron-down"></i></summary>
-            <form method="GET" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                <div><label for="mode" class="{{ $labelStyle }}">Mode Waktu</label><select name="mode" id="mode"
-                        class="{{ $inputStyle }}" onchange="this.form.submit()">
+        <p>{{ $uid === 'all' ? 'Semua anggota' : $userLabel }} · {{ $displayPeriod }}</p></div>
+        <details class="mwFilter" {{ $periodError ? 'open' : '' }}>
+            <summary><i class="mw-icon icon-calendar3"></i> Filter seluruh dashboard <i class="mw-icon icon-chevron-down"></i></summary>
+            <form method="GET" action="{{ route('dashboard') }}" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <input type="hidden" name="expense_interval" value="{{ $expenseInterval }}">
+                <input type="hidden" name="income_interval" value="{{ $incomeInterval }}">
+                @foreach ($selectedExpenseTypes as $typeId)
+                    <input type="hidden" name="expense_types[]" value="{{ $typeId }}">
+                @endforeach
+                @foreach ($selectedIncomeTypes as $typeId)
+                    <input type="hidden" name="income_types[]" value="{{ $typeId }}">
+                @endforeach
+                <div><label for="mode" class="{{ $labelStyle }}">Periode data</label><select name="mode" id="mode" class="{{ $inputStyle }}">
                         <option value="month" {{ $mode === 'month' ? 'selected' : '' }}>Bulanan</option>
                         <option value="year" {{ $mode === 'year' ? 'selected' : '' }}>Tahunan</option>
+                        <option value="custom" {{ $mode === 'custom' ? 'selected' : '' }}>Rentang tanggal</option>
                     </select></div>
                 <div><label for="uid" class="{{ $labelStyle }}">Anggota</label><select name="uid" id="uid"
                         class="{{ $inputStyle }}">
@@ -49,32 +57,29 @@
                         @endforeach
                     </select>
                 </div>
-                <div><label for="y" class="{{ $labelStyle }}">Tahun</label><select name="y" id="y"
-                        class="{{ $inputStyle }}">
-                        @for ($y = now()->year - 5; $y <= now()->year + 1; $y++)
-                            <option value="{{ $y }}" {{ (int) $ySel === $y ? 'selected' : '' }}>
-                                {{ $y }}</option>
-                        @endfor
-                    </select>
+                <div data-period-year><label for="y" class="{{ $labelStyle }}">Tahun</label><input name="y" id="y" type="number" min="2000" max="2100" value="{{ $ySel }}" class="{{ $inputStyle }}">
                 </div>
-                @if ($mode === 'month')
-                    <div><label for="m" class="{{ $labelStyle }}">Bulan</label><select name="m"
+                    <div data-period-month><label for="m" class="{{ $labelStyle }}">Bulan</label><select name="m"
                             id="m" class="{{ $inputStyle }}">
                             @for ($i = 1; $i <= 12; $i++)
                                 <option value="{{ $i }}" {{ (int) $mSel === $i ? 'selected' : '' }}>
                                     {{ \Carbon\Carbon::create(null, $i, 1)->locale('id')->isoFormat('MMMM') }}</option>
                             @endfor
                         </select></div>
-                @endif
+                <div data-period-custom><label for="from" class="{{ $labelStyle }}">Dari tanggal</label><input id="from" name="from" type="date" value="{{ $dateFrom }}" class="{{ $inputStyle }}"></div>
+                <div data-period-custom><label for="to" class="{{ $labelStyle }}">Sampai tanggal</label><input id="to" name="to" type="date" value="{{ $dateTo }}" class="{{ $inputStyle }}"></div>
                 <div class="flex items-end"><button type="submit"
                         class="w-full rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 shadow-sm transition-colors">Terapkan</button>
                 </div>
             </form>
+            @if ($periodError)
+                <p class="mt-3 text-sm text-amber-700 dark:text-amber-300">{{ $periodError }}</p>
+            @endif
 
         </details>
     </div>
     <div class="mwMetrics">
-    @foreach([['Saldo terkini','wallet2',$totalBalance],['Pemasukan','arrow-down-left',$totalIncome],['Pengeluaran','arrow-up-right',$totalExpense],['Aset bersih','layers',$netWorth]] as [$label,$icon,$amount])
+    @foreach([['Saldo akhir periode','wallet2',$totalBalance],['Pemasukan','arrow-down-left',$totalIncome],['Pengeluaran','arrow-up-right',$totalExpense],['Aset bersih','layers',$netWorth]] as [$label,$icon,$amount])
         <article><div><i class="mw-icon icon-{{ $icon }}"></i>{{ $label }}</div>
         <strong>Rp {{ number_format($amount ?? 0,0,',','.') }}</strong></article>
     @endforeach
@@ -82,7 +87,7 @@
     <div class="mwCharts grid grid-cols-1 xl:grid-cols-3">
         <div class="xl:col-span-2">
             <section class="{{ $cardStyle }}">
-                <h3>Arus kas <small>{{ $ySel }}</small></h3>
+                <h3>Arus kas <small>{{ $displayPeriod }}</small></h3>
                 <div style="position:relative;height:290px"><canvas id="lineBudget"></canvas></div>
             </section>
         </div>
@@ -140,9 +145,9 @@
 
     </div>
                 {{-- KONDISI UNTUK HEATMAPS --}}
-                @if ($mode === 'year')
+                @if (! $singleMonth)
                     <div class="{{ $cardStyle }}">
-                        <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Heatmap Pengeluaran Tahunan
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Heatmap pengeluaran bulanan
                         </h3>
                         <div class="overflow-x-auto">
                             <table class="min-w-full text-center text-xs">
@@ -156,13 +161,15 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (range($ySel - 4, $ySel) as $year)
+                                    @foreach (range(\Carbon\Carbon::parse($dateFrom)->year, \Carbon\Carbon::parse($dateTo)->year) as $year)
                                         <tr>
                                             <td class="p-1 font-semibold text-gray-700 dark:text-gray-300">
                                                 {{ $year }}</td>
                                             @for ($month = 1; $month <= 12; $month++)
                                                 @php
-                                                    $value = $yearlyHeatmapData[$year][$month] ?? 0;
+                                                    $monthStart = \Carbon\Carbon::create($year, $month, 1);
+                                                    $inRange = $monthStart->lte(\Carbon\Carbon::parse($dateTo)) && $monthStart->copy()->endOfMonth()->gte(\Carbon\Carbon::parse($dateFrom));
+                                                    $value = $inRange ? ($yearlyHeatmapData[$year][$month] ?? 0) : 0;
                                                     $intensity =
                                                         $maxYearlyExpense > 0
                                                             ? ($value / $maxYearlyExpense) * 0.9 + 0.1
@@ -177,8 +184,8 @@
                                                                 : 'text-gray-800 dark:text-gray-200';
                                                     }
                                                 @endphp
-                                                <td class="p-1"
-                                                    title="{{ $year }}-{{ $month }}: Rp {{ number_format($value) }}">
+                                                <td class="p-1 {{ $inRange ? '' : 'opacity-25' }}"
+                                                    title="{{ $inRange ? $year . '-' . $month . ': Rp ' . number_format($value) : 'Di luar periode' }}">
                                                     <div class="rounded-md h-8 flex items-center justify-center font-semibold {{ $textColor }}"
                                                         style="background-color: {{ $bgColor }};">
                                                         {{ $value > 0 ? format_compact($value) : '' }}
@@ -192,9 +199,9 @@
                         </div>
                     </div>
                 @else
-                    {{-- mode === 'month' --}}
+                    {{-- Rentang berada dalam satu bulan. --}}
                     <div class="{{ $cardStyle }}">
-                        <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Heatmap Pengeluaran Harian —
+                        <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Heatmap pengeluaran harian —
                             {{ \Carbon\Carbon::create($heatmapMeta['year'], $heatmapMeta['month'], 1)->isoFormat('MMMM Y') }}
                         </h3>
                         <div id="heatmapGrid"></div>
@@ -252,11 +259,10 @@
             </div>
         </div>
 
-        {{-- BARISAN TERAKHIR - PERBANDINGAN ANGGARAN (Hanya mode bulan) --}}
-        @if ($mode === 'month' && !empty($budgetComparisonData))
+        {{-- Perbandingan anggaran menggunakan bulan yang tercakup rentang global. --}}
+        @if (!empty($budgetComparisonData))
             <div class="{{ $cardStyle }}">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Perbandingan Anggaran vs Realisasi
-                    per Jenis</h3>
+                <h3 class="text-lg font-semibold text-gray-900 mb-4 dark:text-gray-200">Anggaran vs realisasi per jenis <small class="text-xs font-normal text-[var(--mw-muted)]">(anggaran proporsional sesuai tanggal)</small></h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                     {{-- Kolom Kiri untuk Grafik --}}
                     <div>
@@ -325,7 +331,7 @@
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-400">Analisis transaksi</p>
                     <h2 class="mt-1 text-xl font-semibold text-[var(--mw-ink)]">Riwayat per jenis</h2>
-                    <p class="mt-1 text-sm text-[var(--mw-muted)]">Periode kedua grafik: {{ $historyRangeLabel }}</p>
+                    <p class="mt-1 text-sm text-[var(--mw-muted)]">Menggunakan periode global: {{ $displayPeriod }}</p>
                 </div>
             </div>
 
@@ -334,49 +340,8 @@
                 <input type="hidden" name="uid" value="{{ $uid }}">
                 <input type="hidden" name="y" value="{{ $ySel }}">
                 <input type="hidden" name="m" value="{{ $mSel }}">
-
-                <div class="{{ $cardStyle }}">
-                    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-base font-semibold text-[var(--mw-ink)]">Filter periode grafik</h3>
-                            <p class="text-xs text-[var(--mw-muted)]">Berlaku untuk riwayat pengeluaran dan pemasukan di bawah.</p>
-                        </div>
-                        <button type="submit" class="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700">Terapkan filter</button>
-                    </div>
-                    @if ($historyError)
-                        <p class="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{{ $historyError }}</p>
-                    @endif
-                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div>
-                            <label for="history_period" class="{{ $labelStyle }}">Periode</label>
-                            <select id="history_period" name="history_period" class="{{ $inputStyle }}">
-                                <option value="month" @selected($historyPeriod === 'month')>Bulanan</option>
-                                <option value="year" @selected($historyPeriod === 'year')>Tahunan</option>
-                                <option value="custom" @selected($historyPeriod === 'custom')>Rentang tanggal</option>
-                            </select>
-                        </div>
-                        <div data-history-year>
-                            <label for="history_year" class="{{ $labelStyle }}">Tahun</label>
-                            <input id="history_year" name="history_year" type="number" min="2000" max="2100" value="{{ $historyYear }}" class="{{ $inputStyle }}">
-                        </div>
-                        <div data-history-month>
-                            <label for="history_month" class="{{ $labelStyle }}">Bulan</label>
-                            <select id="history_month" name="history_month" class="{{ $inputStyle }}">
-                                @for ($monthNumber = 1; $monthNumber <= 12; $monthNumber++)
-                                    <option value="{{ $monthNumber }}" @selected($historyMonth === $monthNumber)>{{ \Carbon\Carbon::create(2000, $monthNumber, 1)->locale('id')->translatedFormat('F') }}</option>
-                                @endfor
-                            </select>
-                        </div>
-                        <div data-history-custom>
-                            <label for="history_from" class="{{ $labelStyle }}">Dari tanggal</label>
-                            <input id="history_from" name="history_from" type="date" value="{{ $historyFrom }}" class="{{ $inputStyle }}">
-                        </div>
-                        <div data-history-custom>
-                            <label for="history_to" class="{{ $labelStyle }}">Sampai tanggal</label>
-                            <input id="history_to" name="history_to" type="date" value="{{ $historyTo }}" class="{{ $inputStyle }}">
-                        </div>
-                    </div>
-                </div>
+                <input type="hidden" name="from" value="{{ $dateFrom }}">
+                <input type="hidden" name="to" value="{{ $dateTo }}">
 
                 <div class="grid gap-5 xl:grid-cols-2">
                     @foreach ([['expense', 'Pengeluaran', $historyExpenseTypes, $selectedExpenseTypes, $expenseInterval, $historyExpenseTrend], ['income', 'Pemasukan', $historyIncomeTypes, $selectedIncomeTypes, $incomeInterval, $historyIncomeTrend]] as [$kind, $title, $types, $selectedTypes, $interval, $trend])
@@ -693,7 +658,7 @@
                     ul.append(li);
                 });
             })();
-            @if ($mode === 'month')
+            @if ($singleMonth)
                 (function() {
                     const gridContainer = document.getElementById('heatmapGrid');
                     if (!gridContainer) return;
@@ -806,16 +771,16 @@
                 });
             })();
 
-            // Dua grafik riwayat memakai rentang bersama dan agregasi masing-masing.
-            const historyPeriod = document.getElementById('history_period');
-            const updateHistoryFields = () => {
-                const period = historyPeriod?.value;
-                document.querySelectorAll('[data-history-year]').forEach(el => el.classList.toggle('hidden', period === 'custom'));
-                document.querySelectorAll('[data-history-month]').forEach(el => el.classList.toggle('hidden', period !== 'month'));
-                document.querySelectorAll('[data-history-custom]').forEach(el => el.classList.toggle('hidden', period !== 'custom'));
+            // Periode utama menentukan data; grafik riwayat hanya menentukan pengelompokannya.
+            const dashboardPeriod = document.getElementById('mode');
+            const updatePeriodFields = () => {
+                const mode = dashboardPeriod?.value;
+                document.querySelectorAll('[data-period-year]').forEach(el => el.classList.toggle('hidden', mode === 'custom'));
+                document.querySelectorAll('[data-period-month]').forEach(el => el.classList.toggle('hidden', mode !== 'month'));
+                document.querySelectorAll('[data-period-custom]').forEach(el => el.classList.toggle('hidden', mode !== 'custom'));
             };
-            historyPeriod?.addEventListener('change', updateHistoryFields);
-            updateHistoryFields();
+            dashboardPeriod?.addEventListener('change', updatePeriodFields);
+            updatePeriodFields();
 
             document.querySelectorAll('[data-type-picker]').forEach(picker => {
                 const boxes = [...picker.querySelectorAll('input[type="checkbox"]')];

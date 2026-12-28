@@ -11,56 +11,25 @@ use Illuminate\Http\Request;
 
 final class CategoryHistoryService
 {
-    public static function build(Request $request, Builder $expenses, Builder $incomes): array
+    public static function build(Request $request, Builder $expenses, Builder $incomes, DashboardPeriod $period): array
     {
-        $period = $request->query('history_period', 'month');
-        $period = in_array($period, ['month', 'year', 'custom'], true) ? $period : 'month';
-        $year = (int) $request->query('history_year', now()->year);
-        $month = (int) $request->query('history_month', now()->month);
-        $year = $year >= 2000 && $year <= 2100 ? $year : now()->year;
-        $month = $month >= 1 && $month <= 12 ? $month : now()->month;
-        $error = null;
-
-        if ($period === 'year') {
-            $start = Carbon::create($year, 1, 1)->startOfDay();
-            $end = $start->copy()->endOfYear();
-        } elseif ($period === 'custom') {
-            $start = self::date($request->query('history_from'));
-            $end = self::date($request->query('history_to'));
-            if (! $start || ! $end || $start->gt($end)) {
-                $error = 'Rentang tanggal tidak valid. Data bulan ini ditampilkan.';
-                $start = now()->startOfMonth();
-                $end = now()->endOfMonth();
-            }
-        } else {
-            $start = Carbon::create($year, $month, 1)->startOfDay();
-            $end = $start->copy()->endOfMonth();
-        }
-
         $expenseTypes = ExpenseType::query()->orderBy('name')->get(['id', 'name']);
         $incomeTypes = IncomeType::query()->orderBy('name')->get(['id', 'name']);
         $selectedExpenseTypes = self::selected($request->query('expense_types', []), $expenseTypes->pluck('id')->all());
         $selectedIncomeTypes = self::selected($request->query('income_types', []), $incomeTypes->pluck('id')->all());
-        $defaultInterval = $period === 'year' ? 'month' : 'day';
+        $defaultInterval = $period->start->diffInDays($period->end) > 62 ? 'month' : 'day';
         $expenseInterval = self::interval($request->query('expense_interval'), $defaultInterval);
         $incomeInterval = self::interval($request->query('income_interval'), $defaultInterval);
 
         return [
-            'historyPeriod' => $period,
-            'historyYear' => $year,
-            'historyMonth' => $month,
-            'historyFrom' => $start->toDateString(),
-            'historyTo' => $end->toDateString(),
-            'historyRangeLabel' => $start->translatedFormat('d M Y').' – '.$end->translatedFormat('d M Y'),
-            'historyError' => $error,
             'historyExpenseTypes' => $expenseTypes,
             'historyIncomeTypes' => $incomeTypes,
             'selectedExpenseTypes' => $selectedExpenseTypes,
             'selectedIncomeTypes' => $selectedIncomeTypes,
             'expenseInterval' => $expenseInterval,
             'incomeInterval' => $incomeInterval,
-            'historyExpenseTrend' => self::trend($expenses, 'expense_type_id', $expenseTypes, $selectedExpenseTypes, $expenseInterval, $start, $end),
-            'historyIncomeTrend' => self::trend($incomes, 'income_type_id', $incomeTypes, $selectedIncomeTypes, $incomeInterval, $start, $end),
+            'historyExpenseTrend' => self::trend($expenses, 'expense_type_id', $expenseTypes, $selectedExpenseTypes, $expenseInterval, $period->start, $period->end),
+            'historyIncomeTrend' => self::trend($incomes, 'income_type_id', $incomeTypes, $selectedIncomeTypes, $incomeInterval, $period->start, $period->end),
         ];
     }
 
@@ -133,13 +102,4 @@ final class CategoryHistoryService
         return in_array($value, ['day', 'month', 'year'], true) ? $value : $fallback;
     }
 
-    private static function date(mixed $value): ?Carbon
-    {
-        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
-            return null;
-        }
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return $date && $date->format('Y-m-d') === $value ? Carbon::parse($value) : null;
-    }
 }

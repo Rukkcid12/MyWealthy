@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Person;
+use App\Support\BankLedger;
 use Database\Seeders\IamSeeder;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\DB;
@@ -68,8 +70,12 @@ class DashboardCategoryHistoryTest extends TestCase
         $this->transaction('incomes', $salary, '2026-03-04', 500);
         $this->transaction('expenses', $food, '2026-04-03', 999);
 
-        $response = $this->get('/dashboard?history_period=month&history_year=2026&history_month=3');
+        $response = $this->get('/dashboard?mode=month&y=2026&m=3');
         $response->assertOk()->assertSee('expenseHistoryChart')->assertSee('incomeHistoryChart');
+        $this->assertEquals(140, $response->viewData('totalExpense'));
+        $this->assertEquals(500, $response->viewData('totalIncome'));
+        $this->assertCount(31, $response->viewData('monthLineLabels'));
+        $this->assertEquals(140, array_sum($response->viewData('monthLineExpense')));
         $this->assertSame([], $response->viewData('selectedExpenseTypes'));
         $this->assertCount(31, $response->viewData('historyExpenseTrend')['labels']);
         $this->assertSame(['Makanan', 'Transportasi'], array_column($response->viewData('historyExpenseTrend')['series'], 'name'));
@@ -95,11 +101,16 @@ class DashboardCategoryHistoryTest extends TestCase
         $this->transaction('incomes', $salary, '2026-04-21', 300);
 
         $response = $this->get('/dashboard?'.http_build_query([
-            'history_period' => 'custom', 'history_from' => '2026-01-15', 'history_to' => '2026-04-20',
+            'mode' => 'custom', 'from' => '2026-01-15', 'to' => '2026-04-20',
             'expense_interval' => 'month', 'income_interval' => 'year',
             'expense_types' => [$food, $travel], 'income_types' => [$salary],
         ]));
         $response->assertOk();
+        $this->assertEquals(1325, $response->viewData('totalExpense'));
+        $this->assertEquals(1500, $response->viewData('totalIncome'));
+        $this->assertEquals(1325, array_sum($response->viewData('monthLineExpense')));
+        $this->assertCount(4, $response->viewData('monthLineLabels'));
+        $this->assertEquals(1325, $response->viewData('pieExpenseRows')->sum('total'));
         $this->assertSame([$food, $travel], $response->viewData('selectedExpenseTypes'));
         $this->assertSame([$salary], $response->viewData('selectedIncomeTypes'));
         $expense = $response->viewData('historyExpenseTrend');
@@ -111,7 +122,7 @@ class DashboardCategoryHistoryTest extends TestCase
         $this->assertSame([600.0], $income['series'][0]['values']);
     }
 
-    public function test_yearly_history_keeps_main_dashboard_period_and_owner_scope_independent(): void
+    public function test_yearly_global_period_and_owner_scope_apply_to_all_charts(): void
     {
         $food = $this->type('expense_types', 'Makanan');
         $other = User::create(['name' => 'Other', 'email' => 'other-history@example.test', 'password' => 'password']);
@@ -121,15 +132,81 @@ class DashboardCategoryHistoryTest extends TestCase
         $this->transaction('expenses', $food, '2026-02-03', 400);
 
         $response = $this->get('/dashboard?'.http_build_query([
-            'mode' => 'month', 'y' => 2026, 'm' => 3, 'uid' => $this->user->id,
-            'history_period' => 'year', 'history_year' => 2025,
+            'mode' => 'year', 'y' => 2025, 'uid' => $this->user->id,
         ]));
         $response->assertOk();
-        $this->assertSame('month', $response->viewData('mode'));
-        $this->assertSame(2026, $response->viewData('ySel'));
-        $this->assertSame(2025, $response->viewData('historyYear'));
+        $this->assertSame('year', $response->viewData('mode'));
+        $this->assertSame(2025, $response->viewData('ySel'));
+        $this->assertEquals(90, $response->viewData('totalExpense'));
+        $this->assertCount(12, $response->viewData('monthLineLabels'));
         $this->assertSame('month', $response->viewData('expenseInterval'));
         $this->assertCount(12, $response->viewData('historyExpenseTrend')['labels']);
         $this->assertEquals(90, $response->viewData('historyExpenseTrend')['series'][0]['values'][1]);
+    }
+
+    public function test_partial_month_prorates_budget_and_limits_the_heatmap(): void
+    {
+        $food = $this->type('expense_types', 'Makanan');
+        DB::table('budgets')->insert([
+            'user_id' => (string) $this->user->id, 'expense_type_id' => (string) $food,
+            'year' => 2026, 'month' => 1, 'amount' => 3100,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->transaction('expenses', $food, '2026-01-16', 50);
+        $this->transaction('expenses', $food, '2026-01-21', 300);
+
+        $response = $this->get('/dashboard?mode=custom&from=2026-01-15&to=2026-01-20');
+        $response->assertOk();
+        $this->assertEquals(50, $response->viewData('totalExpense'));
+        $this->assertCount(6, $response->viewData('heatmap'));
+        $this->assertEquals(600, array_sum($response->viewData('monthLineBudget')));
+        $this->assertEquals(600, $response->viewData('budgetComparisonData')[0]['budget']);
+        $this->assertEquals(50, $response->viewData('budgetComparisonData')[0]['expense']);
+    }
+
+    public function test_balance_is_a_snapshot_at_the_global_end_date(): void
+    {
+        DB::table('opening_balances')->where('id', $this->accountId)->update(['opening_amount' => 1000]);
+        $salary = $this->type('income_types', 'Gaji');
+        $food = $this->type('expense_types', 'Makanan');
+        $this->transaction('incomes', $salary, '2026-01-10', 200);
+        $this->transaction('expenses', $food, '2026-02-10', 50);
+        BankLedger::rebuildAccount($this->accountId);
+
+        $january = $this->get('/dashboard?mode=month&y=2026&m=1')->assertOk();
+        $february = $this->get('/dashboard?mode=month&y=2026&m=2')->assertOk();
+        $this->assertEquals(1200, $january->viewData('totalBalance'));
+        $this->assertEquals(1150, $february->viewData('totalBalance'));
+        $this->assertEquals(1200, $january->viewData('pieValues')[0]);
+    }
+
+    public function test_debt_and_receivable_snapshots_use_settlement_dates(): void
+    {
+        $person = Person::create(['name' => 'Kontak']);
+        $base = [
+            'user_id' => (string) $this->user->id,
+            'opening_balance_id' => (string) $this->accountId,
+            'bank_id' => 1, 'person_id' => $person->id,
+            'transaction_date' => '2026-01-10', 'due_date' => '2026-12-31',
+            'payment_amount' => 0, 'status' => 'pending', 'comment' => '-',
+            'created_at' => now(), 'updated_at' => now(),
+        ];
+        $payableId = DB::table('payables')->insertGetId($base + ['loan_amount' => 100]);
+        $receivableId = DB::table('receivables')->insertGetId($base + ['loan_amount' => 80]);
+        foreach ([['payments', 'payable_id', $payableId, 40], ['cash_receipts', 'receivable_id', $receivableId, 30]] as [$table, $key, $id, $amount]) {
+            DB::table($table)->insert([
+                'user_id' => $this->user->id, $key => $id,
+                'opening_balance_id' => $this->accountId,
+                'paid_at' => '2026-02-10', 'amount' => $amount,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $january = $this->get('/dashboard?mode=month&y=2026&m=1')->assertOk();
+        $february = $this->get('/dashboard?mode=month&y=2026&m=2')->assertOk();
+        $this->assertEquals(100, $january->viewData('totalDebt'));
+        $this->assertEquals(80, $january->viewData('assetsReceivable'));
+        $this->assertEquals(60, $february->viewData('totalDebt'));
+        $this->assertEquals(50, $february->viewData('assetsReceivable'));
     }
 }
