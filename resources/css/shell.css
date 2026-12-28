@@ -16,7 +16,7 @@
 #mwSide nav a:hover,#mwSide summary:hover,#mwSide button:hover{background:#203655;color:white}
 #mwSide nav a[aria-current]{background:#54e2bc;color:#092c33;font-weight:750}
 #mwSide form{padding:10px 15px;border-top:1px solid #ffffff20}
-#mwBar{background:var(--paper);height:72px;padding:0 3%;border-bottom:1px solid var(--line)}
+#mwBar{position:sticky;top:0;z-index:40;background:var(--paper);height:72px;padding:0 3%;border-bottom:1px solid var(--line)}
 #mwBar span,.mwHeading p{color:var(--muted)}
 #mwBar a{margin-left:auto;font-weight:700;max-width:75%;overflow:hidden;white-space:nowrap;color:var(--ink);text-decoration:none}
 #mwBar .mwThemeSelect{flex:none;max-width:110px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:600 12px "Plus Jakarta Sans Variable",sans-serif}

@@ -36,7 +36,6 @@ if (side) {
         event.preventDefault();
         setOpen(true);
         summary.parentElement.open = true;
-        summary.scrollIntoView({ block: 'nearest' });
     }));
 
     document.addEventListener('keydown', event => {
