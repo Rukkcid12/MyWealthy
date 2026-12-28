@@ -1,169 +1,141 @@
-@extends('layouts.app')
+<x-app-layout>
+    @php
+        $access = request()->attributes->get('menuAccess');
+        $canSave = $access?->allows('anggaran.store') ?? false;
+        $monthName = \Carbon\Carbon::create(null, $month, 1)->translatedFormat('F');
+        $yearOptions = collect(range(now()->year - 2, now()->year + 5))->push($year)->unique()->sort()->values();
+        $fieldClass = 'mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500';
+    @endphp
 
-@section('content')
-    <div class="max-w-7xl mx-auto px-4 py-8 text-gray-900 dark:text-gray-100">
-        {{-- Header --}}
-        <div class="mb-6">
-            <h1 class="text-2xl md:text-3xl font-bold">Pengelolaan Anggaran Bulanan</h1>
-            <p class="text-gray-600 dark:text-gray-400 mt-1">Gunakan formulir ini untuk menetapkan plafon anggaran per
-                kategori.</p>
-        </div>
+    <div class="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8">
+        <p class="text-xs font-extrabold uppercase tracking-[.18em] text-teal-700 dark:text-teal-300">Master Data</p>
+        <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-[var(--mw-ink)] sm:text-3xl">Anggaran</h1>
+        <p class="mt-2 text-sm text-[var(--mw-muted)]">Tetapkan batas pengeluaran per jenis untuk setiap bulan. Nominal yang sudah tersimpan dapat langsung diperbarui.</p>
 
-        {{-- Filter Period --}}
-        <form method="GET" class="mb-6">
-            <div class="overflow-hidden bg-white shadow-sm dark:bg-gray-800 sm:rounded-lg">
-                <div class="p-6 flex flex-wrap items-center gap-3">
-                    <span class="font-medium text-gray-800 dark:text-gray-200">Atur Anggaran untuk Periode:</span>
+        @if (session('success'))
+            <div role="status" class="mt-6 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-900/25 dark:text-teal-100">{{ session('success') }}</div>
+        @endif
+        @if ($errors->any())
+            <div role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+                <strong>Periksa kembali anggaran:</strong>
+                <ul class="mt-2 list-disc pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
+        @endif
 
-                    {{-- Select Bulan --}}
-                    <div class="relative flex-1 min-w-[120px]">
-                        <select name="month"
-                            class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:border-teal-500 focus:ring-teal-500">
-                            @foreach (range(1, 12) as $m)
-                                <option value="{{ $m }}" {{ (int) $month === (int) $m ? 'selected' : '' }}>
-                                    {{ \Carbon\Carbon::create()->month($m)->translatedFormat('F') }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+        <section class="mt-6 rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] p-5 shadow-sm sm:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-[var(--mw-ink)]">Periode anggaran</h2>
+                    <p class="mt-1 text-sm text-[var(--mw-muted)]">Pilih bulan dan tahun untuk melihat atau mengubah anggaran.</p>
+                </div>
+                <span class="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-700 dark:bg-teal-900/30 dark:text-teal-200">{{ $monthName }} {{ $year }}</span>
+            </div>
+            <form method="GET" action="{{ route('anggaran.index') }}" class="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,180px)_auto] sm:items-end">
+                <div>
+                    <label for="budget-month" class="block text-sm font-semibold text-[var(--mw-ink)]">Bulan</label>
+                    <select id="budget-month" name="month" class="{{ $fieldClass }}">
+                        @foreach (range(1, 12) as $m)
+                            <option value="{{ $m }}" @selected((int) $month === $m)>{{ \Carbon\Carbon::create(null, $m, 1)->translatedFormat('F') }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="budget-year" class="block text-sm font-semibold text-[var(--mw-ink)]">Tahun</label>
+                    <select id="budget-year" name="year" class="{{ $fieldClass }}">
+                        @foreach ($yearOptions as $y)
+                            <option value="{{ $y }}" @selected((int) $year === $y)>{{ $y }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <button type="submit" class="rounded-xl border border-[var(--mw-line)] bg-[var(--mw-paper)] px-5 py-2.5 text-sm font-bold text-[var(--mw-ink)] hover:bg-teal-50 dark:hover:bg-teal-900/20">Tampilkan</button>
+            </form>
+        </section>
 
-                    {{-- Select Tahun --}}
-                    <div class="relative flex-1 min-w-[100px]">
-                        <select name="year"
-                            class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:border-teal-500 focus:ring-teal-500">
-                            @foreach (range(now()->year - 2, now()->year + 5) as $y)
-                                <option value="{{ $y }}" {{ (int) $year === (int) $y ? 'selected' : '' }}>
-                                    {{ $y }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <button
-                        class="px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium focus:outline-none focus:ring-4 focus:ring-teal-500 dark:bg-teal-600 dark:hover:bg-teal-700 dark:focus:ring-teal-800">
-                        Tampilkan
-                    </button>
+        <section class="mt-6 overflow-hidden rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--mw-line)] p-5 sm:p-6">
+                <div>
+                    <h2 class="text-lg font-bold text-[var(--mw-ink)]">Anggaran {{ $monthName }} {{ $year }}</h2>
+                    <p class="mt-1 text-sm text-[var(--mw-muted)]">{{ $categories->count() }} jenis pengeluaran tersedia.</p>
+                </div>
+                <div class="rounded-xl bg-teal-50 px-4 py-3 text-right dark:bg-teal-900/25">
+                    <span class="block text-xs font-semibold text-teal-700 dark:text-teal-200">Total anggaran bulan ini</span>
+                    <strong id="preview-total" aria-live="polite" class="mt-1 block text-xl font-extrabold tabular-nums text-teal-800 dark:text-teal-100">Rp {{ number_format((float) $existing->sum('amount'), 0, ',', '.') }}</strong>
                 </div>
             </div>
-        </form>
 
-        {{-- Main Card --}}
-        <div class="overflow-hidden bg-white shadow-sm dark:bg-gray-800 sm:rounded-lg">
-            <div class="p-6">
-                {{-- Alert success (opsional) --}}
-                @if (session('success'))
-                    <div class="mb-4 rounded-lg bg-emerald-500/20 p-4 text-sm text-emerald-500">
-                        {{ session('success') }}
-                    </div>
-                @endif
-
-                <form action="{{ route('anggaran.store') }}" method="POST" id="form-anggaran" class="space-y-6">
+            @if ($categories->isEmpty())
+                <div class="p-8 text-center text-sm text-[var(--mw-muted)]">Belum ada jenis pengeluaran. Tambahkan jenis pengeluaran di Master Data sebelum mengatur anggaran.</div>
+            @else
+                <form action="{{ route('anggaran.store') }}" method="POST" id="form-anggaran" class="p-5 sm:p-6">
                     @csrf
                     <input type="hidden" name="month" value="{{ $month }}">
                     <input type="hidden" name="year" value="{{ $year }}">
-
-                    <div class="text-sm text-gray-600 dark:text-gray-400">
-                        {{ $categories->count() }} kategori untuk
-                        <span class="text-gray-900 dark:text-gray-100 font-medium">
-                            {{ \Carbon\Carbon::create()->month($month)->translatedFormat('F') }} {{ $year }}
-                        </span>
-                    </div>
-
-                    {{-- Grid 2 kolom --}}
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="grid gap-4 md:grid-cols-2">
                         @foreach ($categories as $cat)
                             @php
-                                $label =
-                                    isset($labelColumn) && $labelColumn
-                                        ? $cat->{$labelColumn} ?? 'Kategori #' . $cat->id
-                                        : $cat->name ?? ($cat->title ?? 'Kategori #' . $cat->id);
-                                $existingAmount = optional($existing->get($cat->id))->amount;
-                                $prefill =
-                                    $existingAmount !== null ? number_format((int) $existingAmount, 0, ',', '.') : '';
+                                $label = $labelColumn ? ($cat->{$labelColumn} ?? 'Jenis #'.$cat->id) : ($cat->name ?? 'Jenis #'.$cat->id);
+                                $existingAmount = $existing->get($cat->id)?->amount;
+                                $prefill = $existingAmount === null ? '' : number_format((float) $existingAmount, 0, ',', '.');
                             @endphp
-
-                            <div>
-                                <label
-                                    class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{ $label }}</label>
-                                <div class="flex">
-                                    <span
-                                        class="inline-flex items-center justify-center px-3 min-w-[44px]
-                                           rounded-l-md border border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-sm select-none">Rp</span>
-                                    <input type="text" name="anggaran[{{ $cat->id }}]"
-                                        value="{{ old('anggaran.' . $cat->id, $prefill) }}" inputmode="numeric"
-                                        class="format-angka flex-1 rounded-r-md border border-l-0 border-gray-300 bg-gray-50 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white
-                                           px-3 py-2.5 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500
-                                           font-mono tabular-nums">
+                            <div class="rounded-xl border border-[var(--mw-line)] bg-[var(--mw-bg)]/40 p-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label for="budget-{{ $cat->id }}" class="text-sm font-bold text-[var(--mw-ink)]">{{ $label }}</label>
+                                    @if ($existingAmount !== null)<span class="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:bg-teal-900/30 dark:text-teal-200">Tersimpan</span>@endif
                                 </div>
+                                <div class="mt-3 flex">
+                                    <span class="inline-flex items-center rounded-l-xl border border-r-0 border-[var(--mw-line)] bg-[var(--mw-paper)] px-4 text-sm font-bold text-[var(--mw-muted)]">Rp</span>
+                                    <input id="budget-{{ $cat->id }}" type="text" name="anggaran[{{ $cat->id }}]" value="{{ old('anggaran.'.$cat->id, $prefill) }}" inputmode="numeric" placeholder="0" @disabled(! $canSave) class="format-angka min-w-0 w-full rounded-r-xl border-[var(--mw-line)] bg-[var(--mw-paper)] px-3 py-2.5 text-right text-sm font-bold tabular-nums text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500 disabled:opacity-70">
+                                </div>
+                                @error('anggaran.'.$cat->id)<p class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
                             </div>
                         @endforeach
                     </div>
-
-                    {{-- Total + Submit Buttons --}}
-                    <div class="flex items-center justify-between gap-4 pt-6 border-t border-gray-200 dark:border-gray-700">
-                        <div class="text-sm text-gray-600 dark:text-gray-400">
-                            Total Anggaran Bulan Ini:
-                            <span id="preview-total" class="font-semibold text-gray-900 dark:text-gray-100">Rp 0</span>
+                    @if ($canSave)
+                        <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--mw-line)] pt-5">
+                            <p class="max-w-xl text-xs text-[var(--mw-muted)]">Isian kosong akan disimpan sebagai Rp 0 untuk periode ini.</p>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="btn-clear" type="button" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold text-[var(--mw-ink)] hover:bg-teal-50 dark:hover:bg-teal-900/20">Kosongkan isian</button>
+                                <button id="btn-zeros" type="button" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold text-[var(--mw-ink)] hover:bg-teal-50 dark:hover:bg-teal-900/20">Isi 0 yang kosong</button>
+                                <button type="submit" class="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-700">Simpan anggaran</button>
+                            </div>
                         </div>
-                        <div class="flex gap-2">
-                            <button id="btn-clear" type="button"
-                                class="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white text-sm hover:bg-gray-100 dark:hover:bg-gray-600">
-                                Kosongkan Semua
-                            </button>
-                            <button id="btn-zeros" type="button"
-                                class="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white text-sm hover:bg-gray-100 dark:hover:bg-gray-600">
-                                Set 0 untuk Kosong
-                            </button>
-                            <button type="submit"
-                                class="px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium focus:outline-none focus:ring-4 focus:ring-teal-500 dark:bg-teal-600 dark:hover:bg-teal-700 dark:focus:ring-teal-800">
-                                Simpan Anggaran
-                            </button>
-                        </div>
-                    </div>
+                    @endif
                 </form>
-            </div>
-        </div>
+            @endif
+        </section>
     </div>
 
-    {{-- ===== Scripts ===== --}}
     <script>
-        (function() {
-            const inputs = Array.from(document.querySelectorAll('.format-angka'));
-            const toDigits = (s) => (s || '').toString().replace(/[^\d]/g, '');
-            const fmtID = (n) => n ? new Intl.NumberFormat('id-ID').format(Number(n)) : '';
-            const sum = (arr) => arr.reduce((a, b) => a + b, 0);
-
-            function formatInput(el) {
-                el.value = fmtID(toDigits(el.value));
-            }
-
-            function updateTotal() {
-                const total = inputs.map(i => Number(toDigits(i.value) || 0)).reduce((a, b) => a + b, 0);
-                document.getElementById('preview-total').textContent = 'Rp ' + fmtID(total);
-            }
-            inputs.forEach(el => {
-                formatInput(el);
-                el.addEventListener('input', () => {
-                    formatInput(el);
+        (() => {
+            const form = document.getElementById('form-anggaran');
+            if (!form) return;
+            const inputs = Array.from(form.querySelectorAll('.format-angka'));
+            const total = document.getElementById('preview-total');
+            const formatter = new Intl.NumberFormat('id-ID');
+            const digits = value => String(value ?? '').replace(/[^\d]/g, '');
+            const formatted = value => value === '' ? '' : formatter.format(Number(value));
+            const updateTotal = () => {
+                total.textContent = 'Rp ' + formatter.format(inputs.reduce((sum, input) => sum + Number(digits(input.value) || 0), 0));
+            };
+            inputs.forEach(input => {
+                input.value = formatted(digits(input.value));
+                input.addEventListener('input', () => {
+                    input.value = formatted(digits(input.value));
                     updateTotal();
                 });
-                el.addEventListener('focus', () => el.select());
+                input.addEventListener('focus', () => input.select());
             });
             updateTotal();
-
-            function clearAll() {
-                inputs.forEach(i => i.value = '');
+            document.getElementById('btn-clear')?.addEventListener('click', () => {
+                inputs.forEach(input => { input.value = ''; });
                 updateTotal();
-            }
-
-            function setZeros() {
-                inputs.forEach(i => {
-                    if (!toDigits(i.value)) i.value = '0';
-                    formatInput(i);
+            });
+            document.getElementById('btn-zeros')?.addEventListener('click', () => {
+                inputs.forEach(input => {
+                    if (!digits(input.value)) input.value = '0';
                 });
                 updateTotal();
-            }
-            document.getElementById('btn-clear')?.addEventListener('click', clearAll);
-            document.getElementById('btn-zeros')?.addEventListener('click', setZeros);
+            });
         })();
     </script>
-@endsection
+</x-app-layout>

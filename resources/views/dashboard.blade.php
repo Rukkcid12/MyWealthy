@@ -320,6 +320,111 @@
                 </div>
             </div>
         @endif
+        <section id="history-charts" class="mt-8 space-y-5 scroll-mt-24">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-400">Analisis transaksi</p>
+                    <h2 class="mt-1 text-xl font-semibold text-[var(--mw-ink)]">Riwayat per jenis</h2>
+                    <p class="mt-1 text-sm text-[var(--mw-muted)]">Periode kedua grafik: {{ $historyRangeLabel }}</p>
+                </div>
+            </div>
+
+            <form id="history-filter-form" action="{{ route('dashboard') }}#history-charts" method="GET" class="space-y-5">
+                <input type="hidden" name="mode" value="{{ $mode }}">
+                <input type="hidden" name="uid" value="{{ $uid }}">
+                <input type="hidden" name="y" value="{{ $ySel }}">
+                <input type="hidden" name="m" value="{{ $mSel }}">
+
+                <div class="{{ $cardStyle }}">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-semibold text-[var(--mw-ink)]">Filter periode grafik</h3>
+                            <p class="text-xs text-[var(--mw-muted)]">Berlaku untuk riwayat pengeluaran dan pemasukan di bawah.</p>
+                        </div>
+                        <button type="submit" class="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700">Terapkan filter</button>
+                    </div>
+                    @if ($historyError)
+                        <p class="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{{ $historyError }}</p>
+                    @endif
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <label for="history_period" class="{{ $labelStyle }}">Periode</label>
+                            <select id="history_period" name="history_period" class="{{ $inputStyle }}">
+                                <option value="month" @selected($historyPeriod === 'month')>Bulanan</option>
+                                <option value="year" @selected($historyPeriod === 'year')>Tahunan</option>
+                                <option value="custom" @selected($historyPeriod === 'custom')>Rentang tanggal</option>
+                            </select>
+                        </div>
+                        <div data-history-year>
+                            <label for="history_year" class="{{ $labelStyle }}">Tahun</label>
+                            <input id="history_year" name="history_year" type="number" min="2000" max="2100" value="{{ $historyYear }}" class="{{ $inputStyle }}">
+                        </div>
+                        <div data-history-month>
+                            <label for="history_month" class="{{ $labelStyle }}">Bulan</label>
+                            <select id="history_month" name="history_month" class="{{ $inputStyle }}">
+                                @for ($monthNumber = 1; $monthNumber <= 12; $monthNumber++)
+                                    <option value="{{ $monthNumber }}" @selected($historyMonth === $monthNumber)>{{ \Carbon\Carbon::create(2000, $monthNumber, 1)->locale('id')->translatedFormat('F') }}</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <div data-history-custom>
+                            <label for="history_from" class="{{ $labelStyle }}">Dari tanggal</label>
+                            <input id="history_from" name="history_from" type="date" value="{{ $historyFrom }}" class="{{ $inputStyle }}">
+                        </div>
+                        <div data-history-custom>
+                            <label for="history_to" class="{{ $labelStyle }}">Sampai tanggal</label>
+                            <input id="history_to" name="history_to" type="date" value="{{ $historyTo }}" class="{{ $inputStyle }}">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid gap-5 xl:grid-cols-2">
+                    @foreach ([['expense', 'Pengeluaran', $historyExpenseTypes, $selectedExpenseTypes, $expenseInterval, $historyExpenseTrend], ['income', 'Pemasukan', $historyIncomeTypes, $selectedIncomeTypes, $incomeInterval, $historyIncomeTrend]] as [$kind, $title, $types, $selectedTypes, $interval, $trend])
+                        <div class="{{ $cardStyle }} min-w-0">
+                            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-semibold text-[var(--mw-ink)]">Riwayat {{ strtolower($title) }}</h3>
+                                    <p class="text-xs text-[var(--mw-muted)]">Nominal menurut jenis {{ strtolower($title) }}</p>
+                                </div>
+                                <div class="flex flex-wrap items-end gap-2">
+                                    <div>
+                                        <label for="{{ $kind }}_interval" class="{{ $labelStyle }}">Tampilan</label>
+                                        <select id="{{ $kind }}_interval" name="{{ $kind }}_interval" class="{{ $inputStyle }}">
+                                            <option value="day" @selected($interval === 'day')>Harian</option>
+                                            <option value="month" @selected($interval === 'month')>Bulanan</option>
+                                            <option value="year" @selected($interval === 'year')>Tahunan</option>
+                                        </select>
+                                    </div>
+                                    <details data-type-picker class="relative">
+                                        <summary class="cursor-pointer list-none rounded-lg border border-[var(--mw-line)] px-3 py-2 text-sm text-[var(--mw-ink)]">Jenis: <span data-picker-label>{{ count($selectedTypes) ? count($selectedTypes) . ' dipilih' : 'Semua' }}</span> ▾</summary>
+                                        <div class="absolute right-0 z-20 mt-2 max-h-64 w-60 overflow-y-auto rounded-xl border border-[var(--mw-line)] bg-[var(--mw-paper)] p-3 shadow-xl">
+                                            <div class="mb-2 flex items-center justify-between gap-2">
+                                                <span class="text-xs font-semibold text-[var(--mw-muted)]">Pilih beberapa jenis</span>
+                                                <button type="button" data-picker-clear class="text-xs font-semibold text-teal-600 hover:underline">Semua</button>
+                                            </div>
+                                            @forelse ($types as $type)
+                                                <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[var(--mw-ink)] hover:bg-teal-500/10">
+                                                    <input type="checkbox" name="{{ $kind }}_types[]" value="{{ $type->id }}" @checked(in_array((int) $type->id, $selectedTypes, true)) class="rounded border-[var(--mw-line)] text-teal-600 focus:ring-teal-500">
+                                                    <span>{{ $type->name }}</span>
+                                                </label>
+                                            @empty
+                                                <p class="text-xs text-[var(--mw-muted)]">Belum ada jenis.</p>
+                                            @endforelse
+                                        </div>
+                                    </details>
+                                </div>
+                            </div>
+                            @if (count($trend['series']))
+                                <div class="relative h-72"><canvas id="{{ $kind }}HistoryChart" aria-label="Grafik riwayat {{ strtolower($title) }}" role="img"></canvas></div>
+                            @else
+                                <div class="flex h-72 items-center justify-center rounded-xl border border-dashed border-[var(--mw-line)] text-center text-sm text-[var(--mw-muted)]">Belum ada transaksi untuk filter ini.</div>
+                            @endif
+                            <button type="submit" class="mt-4 text-sm font-semibold text-teal-600 hover:underline dark:text-teal-400">Terapkan pilihan grafik →</button>
+                        </div>
+                    @endforeach
+                </div>
+            </form>
+        </section>
     </div>
 @endsection
 
@@ -700,6 +805,69 @@
                     }
                 });
             })();
+
+            // Dua grafik riwayat memakai rentang bersama dan agregasi masing-masing.
+            const historyPeriod = document.getElementById('history_period');
+            const updateHistoryFields = () => {
+                const period = historyPeriod?.value;
+                document.querySelectorAll('[data-history-year]').forEach(el => el.classList.toggle('hidden', period === 'custom'));
+                document.querySelectorAll('[data-history-month]').forEach(el => el.classList.toggle('hidden', period !== 'month'));
+                document.querySelectorAll('[data-history-custom]').forEach(el => el.classList.toggle('hidden', period !== 'custom'));
+            };
+            historyPeriod?.addEventListener('change', updateHistoryFields);
+            updateHistoryFields();
+
+            document.querySelectorAll('[data-type-picker]').forEach(picker => {
+                const boxes = [...picker.querySelectorAll('input[type="checkbox"]')];
+                const label = picker.querySelector('[data-picker-label]');
+                const updateLabel = () => {
+                    const count = boxes.filter(box => box.checked).length;
+                    label.textContent = count ? `${count} dipilih` : 'Semua';
+                };
+                boxes.forEach(box => box.addEventListener('change', updateLabel));
+                picker.querySelector('[data-picker-clear]')?.addEventListener('click', () => {
+                    boxes.forEach(box => { box.checked = false; });
+                    updateLabel();
+                });
+            });
+
+            const historyColors = ['#0d9488', '#6366f1', '#f59e0b', '#ec4899', '#2563eb', '#84cc16', '#8b5cf6', '#ef4444'];
+            const drawHistory = (canvasId, trend) => {
+                const ctx = document.getElementById(canvasId)?.getContext('2d');
+                if (!ctx || !trend.series.length) return;
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: trend.labels,
+                        datasets: trend.series.map((series, index) => ({
+                            label: series.name,
+                            data: series.values,
+                            borderColor: historyColors[index % historyColors.length],
+                            backgroundColor: historyColors[index % historyColors.length],
+                            borderWidth: 2.5,
+                            tension: 0.25,
+                            pointRadius: trend.labels.length > 50 ? 0 : 2,
+                            pointHoverRadius: 5,
+                            fill: false
+                        }))
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: isDark ? '#e5e7eb' : '#374151', usePointStyle: true, boxWidth: 8 } },
+                            tooltip: { callbacks: { label: item => `${item.dataset.label}: ${rupiah(item.parsed.y)}` } }
+                        },
+                        scales: {
+                            x: { ticks: { color: isDark ? '#e5e7eb' : '#374151', maxTicksLimit: 12 }, grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { color: isDark ? '#e5e7eb' : '#374151', callback: value => compact(value) }, grid: { color: isDark ? 'rgba(107,114,128,.2)' : 'rgba(209,213,219,.5)' } }
+                        }
+                    }
+                });
+            };
+            drawHistory('expenseHistoryChart', @json($historyExpenseTrend));
+            drawHistory('incomeHistoryChart', @json($historyIncomeTrend));
 
             window.addEventListener('mywealthy:theme-changed', event => {
                 isDark = event.detail.dark;

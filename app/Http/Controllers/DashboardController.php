@@ -16,6 +16,7 @@ use App\Models\Expense;
 use App\Models\Budget;
 use App\Models\Receivable;
 use App\Models\Payable;
+use App\Services\Dashboard\CategoryHistoryService;
 
 class DashboardController extends Controller
 {
@@ -227,11 +228,12 @@ class DashboardController extends Controller
         // [14] DATA DROPDOWN USER
         // ==========================================================
         $users = User::select('id', 'name')->orderBy('name')->get();
+        $categoryHistory = CategoryHistoryService::build($request, clone $expQ, clone $incQ);
 
         // ==========================================================
         // [15] KIRIM KE VIEW
         // ==========================================================
-        return view('dashboard', compact(
+        return view('dashboard', array_merge(compact(
             'mode',
             'uid',
             'ySel',
@@ -261,6 +263,6 @@ class DashboardController extends Controller
             'yearlyHeatmapData',
             'maxYearlyExpense',
             'budgetComparisonData'
-        ));
+        ), $categoryHistory));
     }
 }

@@ -17,6 +17,8 @@ class BudgetController extends Controller
     {
         $month = (int) ($request->get('month') ?: now()->month);
         $year  = (int) ($request->get('year')  ?: now()->year);
+        $month = $month >= 1 && $month <= 12 ? $month : now()->month;
+        $year = $year >= 2000 && $year <= 2100 ? $year : now()->year;
 
         // Deteksi kolom label yang tersedia di expense_types
         $labelColumn = null;
