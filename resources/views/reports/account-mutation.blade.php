@@ -1,213 +1,112 @@
-@php
-    $inputStyle = 'block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-        dark:border-gray-600 dark:bg-gray-700 dark:text-white
-        focus:border-teal-500 focus:ring-teal-500 sm:text-sm';
-
-    $labelStyle = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
-    $buttonPrimary = 'rounded-lg bg-blue-700 px-5 py-2.5 text-center text-sm font-medium text-white
-        hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300
-        dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800';
-
-    $buttonSecondary = 'rounded-lg bg-emerald-600 px-5 py-2.5 text-center text-sm font-medium text-white
-        hover:bg-emerald-700 focus:outline-none focus:ring-4 focus:ring-emerald-300
-        dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:focus:ring-emerald-800';
-@endphp
-
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-100 leading-tight">
-            Laporan Mutasi per Akun
-        </h2>
-    </x-slot>
-
-
-    <div class="py-12">
-        <div class="mx-auto max-w-7xl sm:px-6 lg:px-8 space-y-6">
-
-            {{-- FILTER --}}
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-
-                    <form method="GET" action="{{ route('reports.account-mutation') }}"
-                        class="grid grid-cols-1 md:grid-cols-4 gap-6">
-
-                        {{-- AKUN --}}
-                        <div>
-                            <label class="{{ $labelStyle }}">Akun (Opening Balance)</label>
-
-                            <select name="account_id" class="{{ $inputStyle }}">
-                                @foreach ($accounts as $acc)
-                                    <option value="{{ $acc->id }}" @selected($acc->id == $accountId)>
-                                        {{ $acc->label ?? $acc->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        {{-- TANGGAL --}}
-                        <div>
-                            <label class="{{ $labelStyle }}">Tanggal Mulai</label>
-                            <input type="date" name="start_date" value="{{ $startDate }}"
-                                class="{{ $inputStyle }}">
-                        </div>
-
-                        <div>
-                            <label class="{{ $labelStyle }}">Tanggal Akhir</label>
-                            <input type="date" name="end_date" value="{{ $endDate }}"
-                                class="{{ $inputStyle }}">
-                        </div>
-
-                        {{-- PAGE SIZE --}}
-                        <div>
-                            <label class="{{ $labelStyle }}">Page Size</label>
-                            <select name="page_size" class="{{ $inputStyle }}">
-                                @foreach ([10, 25, 50] as $ps)
-                                    <option value="{{ $ps }}" @selected($ps == $pageSize)>
-                                        {{ $ps }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="md:col-span-4 flex items-center gap-3">
-                            <button class="{{ $buttonPrimary }}">Terapkan</button>
-                            <a href="{{ route('reports.account-mutation.export', request()->query()) }}"
-                                class="{{ $buttonSecondary }}">Export CSV</a>
-                        </div>
-
-                    </form>
-
-                </div>
+    @php $fieldClass = 'mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500'; @endphp
+    <div class="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <p class="text-xs font-extrabold uppercase tracking-[.18em] text-teal-700 dark:text-teal-300">Laporan bank</p>
+                <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-[var(--mw-ink)] sm:text-3xl">Mutasi bank</h1>
+                <p class="mt-2 text-sm text-[var(--mw-muted)]">Seluruh pergerakan akun berasal dari jurnal bank, termasuk saldo awal, penyesuaian, transfer, utang, dan piutang.</p>
             </div>
-
-
-
-            {{-- RINGKASAN --}}
-            {{-- Ringkasan (Menggunakan kartu sederhana tanpa komponen) --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-
-                {{-- Akun --}}
-                <div class="overflow-hidden rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Akun</h3>
-                    <p class="mt-2 text-xl font-semibold text-gray-900 dark:text-white">
-                        {{ $summary['account'] ?? '—' }}
-                    </p>
-                </div>
-
-                {{-- Saldo Awal --}}
-                <div class="overflow-hidden rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Saldo Awal</h3>
-                    <p
-                        class="mt-2 text-xl font-semibold
-            @if (($summary['opening'] ?? 0) < 0) text-red-500 dark:text-red-400
-            @else text-gray-900 dark:text-white @endif">
-                        Rp {{ number_format($summary['opening'] ?? 0, 0, ',', '.') }}
-                    </p>
-                </div>
-
-                {{-- Total Debit --}}
-                <div class="overflow-hidden rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Debit</h3>
-                    <p class="mt-2 text-xl font-semibold text-emerald-500">
-                        Rp {{ number_format($summary['debit'] ?? 0, 0, ',', '.') }}
-                    </p>
-                </div>
-
-                {{-- Total Credit --}}
-                <div class="overflow-hidden rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Credit</h3>
-                    <p class="mt-2 text-xl font-semibold text-red-500">
-                        Rp {{ number_format($summary['credit'] ?? 0, 0, ',', '.') }}
-                    </p>
-                </div>
-
-                {{-- Saldo Akhir --}}
-                <div
-                    class="overflow-hidden rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800 sm:col-span-2 lg:col-span-4">
-                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Saldo Akhir</h3>
-                    <p
-                        class="mt-2 text-3xl font-bold
-            @if (($summary['closing'] ?? 0) < 0) text-red-500 dark:text-red-400
-            @else text-gray-900 dark:text-white @endif">
-                        Rp {{ number_format($summary['closing'] ?? 0, 0, ',', '.') }}
-                    </p>
-                </div>
-
-            </div>
-
-            {{-- TABEL MUTASI --}}
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                        Rincian Mutasi
-                    </h3>
-
-                    <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                            <thead class="bg-gray-50 dark:bg-gray-700">
-                                <tr>
-                                    <th
-                                        class="px-6 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-300">
-                                        Tanggal</th>
-                                    <th
-                                        class="px-6 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-300">
-                                        Tipe</th>
-                                    <th
-                                        class="px-6 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-300">
-                                        Ref</th>
-                                    <th
-                                        class="px-6 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-300">
-                                        Deskripsi</th>
-                                    <th
-                                        class="px-6 py-3 text-xs font-medium text-right text-gray-500 dark:text-gray-300">
-                                        Debit</th>
-                                    <th
-                                        class="px-6 py-3 text-xs font-medium text-right text-gray-500 dark:text-gray-300">
-                                        Credit</th>
-                                    <th
-                                        class="px-6 py-3 text-xs font-medium text-right text-gray-500 dark:text-gray-300">
-                                        Saldo Berjalan</th>
-                                </tr>
-                            </thead>
-
-                            <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
-                                @forelse($rows as $r)
-                                    <tr
-                                        class="@if ($r['type'] === 'Saldo Awal') bg-amber-50 dark:bg-amber-900/20 @endif text-gray-900 dark:text-gray-200">
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            {{ \Carbon\Carbon::parse($r['date'])->format('d M Y') }}
-                                        </td>
-                                        <td class="px-6 py-4">{{ $r['type'] }}</td>
-                                        <td class="px-6 py-4">{{ $r['ref'] }}</td>
-                                        <td class="px-6 py-4">{{ $r['desc'] }}</td>
-                                        <td class="px-6 py-4 text-right text-emerald-500 font-mono">
-                                            Rp {{ number_format($r['debit'], 0, ',', '.') }}
-                                        </td>
-                                        <td class="px-6 py-4 text-right text-red-500 font-mono">
-                                            Rp {{ number_format($r['credit'], 0, ',', '.') }}
-                                        </td>
-                                        <td class="px-6 py-4 text-right font-semibold font-mono">
-                                            Rp {{ number_format($r['running'], 0, ',', '.') }}
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7"
-                                            class="px-6 py-8 text-center text-gray-500 dark:text-gray-400">
-                                            Tidak ada data pada rentang tanggal ini.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="mt-4">
-                        {{ $paginator->onEachSide(1)->links() }}
-                    </div>
-                </div>
-            </div>
-
+            @if ($accountId && (request()->attributes->get('menuAccess')?->allows('reports.account-mutation.export') ?? false))
+                <a href="{{ route('reports.account-mutation.export', request()->query()) }}" class="inline-flex items-center rounded-xl border border-[var(--mw-line)] bg-[var(--mw-paper)] px-4 py-2.5 text-sm font-bold text-[var(--mw-ink)] hover:border-teal-400 hover:text-teal-700">Unduh CSV</a>
+            @endif
         </div>
-    </div>
 
+        @if ($errors->any())
+            <div role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{{ $errors->first() }}</div>
+        @endif
+
+        <section class="mt-7 rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] p-5 shadow-sm sm:p-6">
+            <h2 class="text-lg font-bold text-[var(--mw-ink)]">Filter mutasi</h2>
+            <p class="mt-1 text-sm text-[var(--mw-muted)]">Pilih pemilik, akun bank, dan rentang tanggal transaksi.</p>
+            <form method="GET" action="{{ route('reports.account-mutation') }}" class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <label class="text-xs font-semibold text-[var(--mw-muted)]">Pemilik
+                    <select name="owner" class="{{ $fieldClass }}" onchange="this.form.elements.account_id.value = ''">
+                        <option value="">Semua pemilik</option>
+                        @foreach ($owners as $owner)<option value="{{ $owner->id }}" @selected((string) $ownerId === (string) $owner->id)>{{ $owner->name }}</option>@endforeach
+                    </select>
+                </label>
+                <label class="text-xs font-semibold text-[var(--mw-muted)]">Akun bank
+                    <select name="account_id" class="{{ $fieldClass }}">
+                        @foreach ($accounts as $item)
+                            <option value="{{ $item->id }}" @selected((int) $accountId === (int) $item->id)>{{ $item->name }} · {{ $item->owner_name ?? 'Tanpa pemilik' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="text-xs font-semibold text-[var(--mw-muted)]">Dari tanggal
+                    <input type="date" name="start_date" value="{{ $startDate }}" class="{{ $fieldClass }}">
+                </label>
+                <label class="text-xs font-semibold text-[var(--mw-muted)]">Sampai tanggal
+                    <input type="date" name="end_date" value="{{ $endDate }}" class="{{ $fieldClass }}">
+                </label>
+                <div class="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-4">
+                    <button type="submit" class="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-700">Terapkan filter</button>
+                    <a href="{{ route('reports.account-mutation') }}" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-[var(--mw-muted)] hover:bg-teal-50 hover:text-teal-700 dark:hover:bg-teal-900/30">Reset</a>
+                </div>
+            </form>
+        </section>
+
+        <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] p-5 shadow-sm">
+                <p class="text-sm font-medium text-[var(--mw-muted)]">Saldo sebelum periode</p>
+                <strong class="mt-3 block text-xl font-extrabold tabular-nums text-[var(--mw-ink)]">Rp {{ number_format((float) $summary['opening'], 2, ',', '.') }}</strong>
+            </div>
+            <div class="rounded-2xl border border-teal-200 bg-teal-50 p-5 shadow-sm dark:border-teal-800 dark:bg-teal-900/25">
+                <p class="text-sm font-medium text-teal-700 dark:text-teal-200">Total masuk</p>
+                <strong class="mt-3 block text-xl font-extrabold tabular-nums text-teal-800 dark:text-teal-100">Rp {{ number_format((float) $summary['debit'], 2, ',', '.') }}</strong>
+            </div>
+            <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm dark:border-rose-900 dark:bg-rose-950/25">
+                <p class="text-sm font-medium text-rose-700 dark:text-rose-200">Total keluar</p>
+                <strong class="mt-3 block text-xl font-extrabold tabular-nums text-rose-800 dark:text-rose-100">Rp {{ number_format((float) $summary['credit'], 2, ',', '.') }}</strong>
+            </div>
+            <div class="rounded-2xl border border-teal-700 bg-gradient-to-br from-teal-700 to-teal-600 p-5 text-white shadow-sm">
+                <p class="text-sm font-medium text-white/80">Saldo akhir periode</p>
+                <strong class="mt-3 block text-xl font-extrabold tabular-nums">Rp {{ number_format((float) $summary['closing'], 2, ',', '.') }}</strong>
+            </div>
+        </div>
+
+        <section class="mt-6 overflow-hidden rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--mw-line)] px-5 py-5 sm:px-6">
+                <div>
+                    <h2 class="text-lg font-bold text-[var(--mw-ink)]">{{ $summary['account'] }}</h2>
+                    <p class="mt-1 text-sm text-[var(--mw-muted)]">{{ $account?->bank_name ?? 'Bank tidak tersedia' }}{{ $account?->account_number ? ' · '.$account->account_number : '' }}{{ $account?->owner_name ? ' · '.$account->owner_name : '' }}</p>
+                </div>
+                <form method="GET" action="{{ route('reports.account-mutation') }}" class="flex items-end gap-2">
+                    @if ($ownerId)<input type="hidden" name="owner" value="{{ $ownerId }}">@endif
+                    @if ($accountId)<input type="hidden" name="account_id" value="{{ $accountId }}">@endif
+                    <input type="hidden" name="start_date" value="{{ $startDate }}"><input type="hidden" name="end_date" value="{{ $endDate }}">
+                    <label class="text-xs font-semibold text-[var(--mw-muted)]">Per halaman
+                        <select name="per_page" class="{{ $fieldClass }}" onchange="this.form.submit()">
+                            @foreach ([10, 25, 50] as $size)<option value="{{ $size }}" @selected($pageSize === $size)>{{ $size }}</option>@endforeach
+                        </select>
+                    </label>
+                </form>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-[var(--mw-line)] text-sm">
+                    <thead class="bg-teal-50/60 text-left text-xs font-bold uppercase tracking-wider text-[var(--mw-muted)] dark:bg-teal-900/20">
+                        <tr><th class="px-5 py-3">Tanggal</th><th class="px-5 py-3">Jenis</th><th class="px-5 py-3">Referensi dan keterangan</th><th class="px-5 py-3 text-right">Masuk</th><th class="px-5 py-3 text-right">Keluar</th><th class="px-5 py-3 text-right">Saldo</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-[var(--mw-line)] text-[var(--mw-ink)]">
+                        @forelse ($rows as $row)
+                            <tr class="{{ $row['code'] === 'SA' ? 'bg-amber-50/70 dark:bg-amber-900/15' : 'hover:bg-teal-50/40 dark:hover:bg-teal-900/10' }}">
+                                <td class="whitespace-nowrap px-5 py-4"><span class="font-semibold">{{ \Carbon\Carbon::parse($row['date'])->translatedFormat('d M Y') }}</span><span class="mt-1 block text-xs text-[var(--mw-muted)]">Entry {{ \Carbon\Carbon::parse($row['entry_at'])->format('d M Y H:i') }}</span></td>
+                                <td class="px-5 py-4"><span class="inline-flex rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">{{ $row['code'] }}</span><span class="mt-1 block whitespace-nowrap text-xs text-[var(--mw-muted)]">{{ $row['type'] }}</span></td>
+                                <td class="min-w-52 px-5 py-4"><span class="font-medium">{{ $row['desc'] }}</span><span class="mt-1 block text-xs text-[var(--mw-muted)]">{{ $row['ref'] }}</span></td>
+                                <td class="whitespace-nowrap px-5 py-4 text-right font-semibold tabular-nums text-teal-700 dark:text-teal-300">{{ $row['debit'] > 0 ? 'Rp '.number_format($row['debit'], 2, ',', '.') : '—' }}</td>
+                                <td class="whitespace-nowrap px-5 py-4 text-right font-semibold tabular-nums text-rose-600 dark:text-rose-300">{{ $row['credit'] > 0 ? 'Rp '.number_format($row['credit'], 2, ',', '.') : '—' }}</td>
+                                <td class="whitespace-nowrap px-5 py-4 text-right font-bold tabular-nums">Rp {{ number_format($row['running'], 2, ',', '.') }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="px-5 py-10 text-center text-sm text-[var(--mw-muted)]">Tidak ada mutasi pada periode ini.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--mw-line)] px-5 py-4 text-sm text-[var(--mw-muted)] sm:px-6">
+                <span>{{ $rows->total() ? 'Menampilkan '.$rows->firstItem().'–'.$rows->lastItem().' dari '.number_format($rows->total(), 0, ',', '.').' mutasi' : 'Belum ada mutasi' }}</span>
+                @if ($rows->hasPages()) {{ $rows->onEachSide(1)->links() }} @endif
+            </div>
+        </section>
+    </div>
 </x-app-layout>

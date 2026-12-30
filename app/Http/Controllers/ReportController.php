@@ -2,175 +2,113 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Expense;
-use App\Models\Income;
 use App\Models\ExpenseType;
 use App\Models\IncomeType;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ReportController extends Controller
 {
-    /** Ambil range tanggal dari query; default = bulan ini. */
-    private function parseDateRange(Request $request): array
-    {
-        $startInput = $request->query('start_date');
-        $endInput   = $request->query('end_date');
-
-        $start = $startInput ? Carbon::parse($startInput)->startOfDay() : now()->startOfMonth()->startOfDay();
-        $end   = $endInput   ? Carbon::parse($endInput)->endOfDay()     : now()->endOfMonth()->endOfDay();
-
-        return [$start, $end];
-    }
-
-    /** Page size aman. */
-    private function pageSize(Request $request): int
-    {
-        $n = (int) $request->query('page_size', 10);
-        return in_array($n, [10, 25, 50, 100], true) ? $n : 10;
-    }
-
-    /** Data dropdown filter (tanpa owner). */
-    private function commonFilters(): array
-    {
-        return [
-            'expenseTypes' => ExpenseType::select('id', 'name')->orderBy('name')->get(),
-            'incomeTypes'  => IncomeType::select('id', 'name')->orderBy('name')->get(),
-        ];
-    }
-
-    // =========================
-    // REPORT PENGELUARAN (SEMUA USER)
-    // Filter: tanggal + kategori
-    // =========================
     public function expenses(Request $request)
     {
-        [$start, $end] = $this->parseDateRange($request);
-
-        $typeId  = $request->query('expense_type', 'all');
-        $perPage = $this->pageSize($request);
-
-        // Base query untuk total (SEMUA USER) => matikan global scope owner/user
-        $baseQ = Expense::query()
-            ->withoutGlobalScopes()
-            ->whereBetween('transaction_date', [$start, $end])
-            ->when($typeId !== 'all', fn($q) => $q->where('expense_type_id', $typeId));
-
-        $sumAllExpenses = (float) (clone $baseQ)->sum('amount');
-
-        // TOP 10 per jenis (SEMUA USER)
-        $top10 = Expense::query()
-            ->withoutGlobalScopes()
-            ->leftJoin('expense_types as et', 'et.id', '=', 'expenses.expense_type_id')
-            ->whereBetween('expenses.transaction_date', [$start, $end])
-            ->when($typeId !== 'all', fn($q) => $q->where('expenses.expense_type_id', $typeId))
-            ->selectRaw('
-                COALESCE(et.name, "Tanpa Jenis") as label,
-                COUNT(expenses.id) as trx_count,
-                SUM(expenses.amount) as total,
-                AVG(expenses.amount) as avg_amount
-            ')
-            ->groupBy('label')
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get();
-
-        // RIWAYAT (SEMUA USER)
-        $histQ = Expense::query()
-            ->withoutGlobalScopes()
-            ->leftJoin('expense_types as et', 'et.id', '=', 'expenses.expense_type_id')
-            ->leftJoin('opening_balances as ob', 'ob.id', '=', 'expenses.opening_balance_id')
-            ->whereBetween('expenses.transaction_date', [$start, $end])
-            ->when($typeId !== 'all', fn($q) => $q->where('expenses.expense_type_id', $typeId));
-
-        $history = $histQ->selectRaw('
-                expenses.id,
-                expenses.transaction_date as txn_date,
-                expenses.amount,
-                expenses.description as title,
-                COALESCE(et.name, "Tanpa Jenis") as type_name,
-                COALESCE(ob.name, CONCAT("Akun #", expenses.opening_balance_id)) as account_name
-            ')
-            ->orderByDesc('expenses.transaction_date')
-            ->orderByDesc('expenses.id')
-            ->paginate($perPage);
-
-        $sumHistory = (float) (clone $baseQ)->sum('amount');
-
-        return view('reports.expenses', array_merge($this->commonFilters(), [
-            'typeId'         => $typeId,
-            'start'          => $start->toDateString(),
-            'end'            => $end->toDateString(),
-            'perPage'        => $perPage,
-            'top10'          => $top10,
-            'sumAllExpenses' => $sumAllExpenses,
-            'history'        => $history,
-            'sumHistory'     => $sumHistory,
-        ]));
+        return $this->transactionReport($request, 'expense');
     }
 
-    // =========================
-    // REPORT PENERIMAAN (SEMUA USER)
-    // Filter: tanggal + kategori
-    // =========================
     public function incomes(Request $request)
     {
-        [$start, $end] = $this->parseDateRange($request);
+        return $this->transactionReport($request, 'income');
+    }
 
-        $typeId  = $request->query('income_type', 'all');
-        $perPage = $this->pageSize($request);
+    private function transactionReport(Request $request, string $kind)
+    {
+        $request->validate([
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
 
-        // Base query untuk total (SEMUA USER)
-        $baseQ = Income::query()
-            ->withoutGlobalScopes()
-            ->whereBetween('transaction_date', [$start, $end])
-            ->when($typeId !== 'all', fn($q) => $q->where('income_type_id', $typeId));
+        $today = CarbonImmutable::now('Asia/Jakarta');
+        $start = $request->query('start_date') ?: $today->startOfMonth()->toDateString();
+        $end = $request->query('end_date') ?: $today->endOfMonth()->toDateString();
+        if ($start > $end) {
+            throw ValidationException::withMessages(['end_date' => 'Tanggal akhir harus sama atau setelah tanggal mulai.']);
+        }
 
-        $sumAllIncomes = (float) (clone $baseQ)->sum('amount');
+        $expense = $kind === 'expense';
+        $table = $expense ? 'expenses' : 'incomes';
+        $typeTable = $expense ? 'expense_types' : 'income_types';
+        $typeColumn = $expense ? 'expense_type_id' : 'income_type_id';
+        $typeParameter = $expense ? 'expense_type' : 'income_type';
+        $typeId = $this->numericFilter($request->query($typeParameter));
+        $ownerId = $this->numericFilter($request->query('owner'));
+        $accountId = $this->numericFilter($request->query('account'));
+        $search = $request->query('q');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
+        $requestedSize = $request->query('per_page', $request->query('page_size', 50));
+        $perPage = is_scalar($requestedSize) && in_array((int) $requestedSize, [10, 25, 50], true)
+            ? (int) $requestedSize : 50;
 
-        // TOP 10 per jenis (SEMUA USER)
-        $top10 = Income::query()
-            ->withoutGlobalScopes()
-            ->leftJoin('income_types as it', 'it.id', '=', 'incomes.income_type_id')
-            ->whereBetween('incomes.transaction_date', [$start, $end])
-            ->when($typeId !== 'all', fn($q) => $q->where('incomes.income_type_id', $typeId))
-            ->selectRaw('COALESCE(it.name, "Tanpa Jenis") as label, SUM(incomes.amount) as total')
-            ->groupBy('label')
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get();
+        $base = DB::table("{$table} as tx")
+            ->leftJoin("{$typeTable} as types", 'types.id', '=', "tx.{$typeColumn}")
+            ->leftJoin('opening_balances as account', 'account.id', '=', 'tx.opening_balance_id')
+            ->leftJoin('cashbank as bank', 'bank.id', '=', 'account.bank_id')
+            ->leftJoin('users as owner', 'owner.id', '=', 'tx.user_id')
+            ->whereNull('tx.deleted_at')
+            ->whereBetween('tx.transaction_date', [$start, $end])
+            ->when($typeId !== null, fn (Builder $query) => $query->where("tx.{$typeColumn}", $typeId))
+            ->when($ownerId !== null, fn (Builder $query) => $query->where('tx.user_id', $ownerId))
+            ->when($accountId !== null, fn (Builder $query) => $query->where('tx.opening_balance_id', $accountId));
 
-        // RIWAYAT (SEMUA USER)
-        $histQ = Income::query()
-            ->withoutGlobalScopes()
-            ->leftJoin('income_types as it', 'it.id', '=', 'incomes.income_type_id')
-            ->leftJoin('opening_balances as ob', 'ob.id', '=', 'incomes.opening_balance_id')
-            ->whereBetween('incomes.transaction_date', [$start, $end])
-            ->when($typeId !== 'all', fn($q) => $q->where('incomes.income_type_id', $typeId));
+        if ($search !== '') {
+            $pattern = '%'.mb_strtolower($search).'%';
+            $base->where(function (Builder $query) use ($pattern) {
+                foreach (['tx.description', 'types.name', 'account.name', 'bank.bank_name', 'bank.bank_id', 'owner.name'] as $column) {
+                    $query->orWhereRaw("LOWER(COALESCE({$column}, '')) LIKE ?", [$pattern]);
+                }
+            });
+        }
 
-        $history = $histQ->selectRaw('
-                incomes.id,
-                incomes.transaction_date as txn_date,
-                incomes.amount,
-                incomes.description as title,
-                COALESCE(it.name, "Tanpa Jenis") as type_name,
-                COALESCE(ob.name, CONCAT("Akun #", incomes.opening_balance_id)) as account_name
-            ')
-            ->orderByDesc('incomes.transaction_date')
-            ->orderByDesc('incomes.id')
-            ->paginate($perPage, ['*'], 'page');
+        $summary = (clone $base)->selectRaw('COUNT(tx.id) AS transaction_count, COALESCE(SUM(tx.amount), 0) AS total, COALESCE(AVG(tx.amount), 0) AS average')->first();
+        $top10 = (clone $base)
+            ->selectRaw("tx.{$typeColumn} AS type_id, COALESCE(types.name, 'Tanpa jenis') AS label, COUNT(tx.id) AS transaction_count, SUM(tx.amount) AS total, AVG(tx.amount) AS average")
+            ->groupBy("tx.{$typeColumn}", 'types.name')
+            ->orderByDesc('total')->limit(10)->get();
+        $history = (clone $base)
+            ->select([
+                'tx.id', 'tx.transaction_date', 'tx.description', 'tx.amount',
+                'tx.opening_balance_id', 'types.name as type_name', 'account.name as account_name',
+                'bank.bank_name', 'bank.bank_id as account_number', 'owner.name as owner_name',
+            ])
+            ->orderByDesc('tx.transaction_date')->orderByDesc('tx.id')
+            ->paginate($perPage)->withQueryString();
 
-        $sumHistory = (float) (clone $baseQ)->sum('amount');
+        return view($expense ? 'reports.expenses' : 'reports.incomes', [
+            'kind' => $kind,
+            'start' => $start,
+            'end' => $end,
+            'typeParameter' => $typeParameter,
+            'typeId' => $typeId,
+            'ownerId' => $ownerId,
+            'accountId' => $accountId,
+            'types' => $expense ? ExpenseType::orderBy('name')->get(['id', 'name']) : IncomeType::orderBy('name')->get(['id', 'name']),
+            'owners' => User::orderBy('name')->get(['id', 'name']),
+            'accounts' => DB::table('opening_balances as account')
+                ->leftJoin('cashbank as bank', 'bank.id', '=', 'account.bank_id')
+                ->leftJoin('users as owner', 'owner.id', '=', 'account.user_id')
+                ->select('account.id', 'account.name', 'bank.bank_name', 'owner.name as owner_name')
+                ->orderBy('owner.name')->orderBy('account.name')->get(),
+            'summary' => $summary,
+            'top10' => $top10,
+            'history' => $history,
+            'perPage' => $perPage,
+        ]);
+    }
 
-        return view('reports.incomes', array_merge($this->commonFilters(), [
-            'typeId'         => $typeId,
-            'start'          => $start->toDateString(),
-            'end'            => $end->toDateString(),
-            'perPage'        => $perPage,
-            'top10'          => $top10,
-            'sumAllIncomes'  => $sumAllIncomes,
-            'history'        => $history,
-            'sumHistory'     => $sumHistory,
-        ]));
+    private function numericFilter(mixed $value): ?string
+    {
+        return is_scalar($value) && ctype_digit((string) $value) && (int) $value > 0 ? (string) $value : null;
     }
 }
