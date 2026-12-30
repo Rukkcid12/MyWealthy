@@ -5,6 +5,7 @@
         $canEdit = $menuAccess?->allows('pengeluaran.transaksi.update') ?? false;
         $canDelete = $menuAccess?->allows('pengeluaran.transaksi.destroy') ?? false;
         $canManageTypes = $menuAccess?->allows('pengeluaran.jenis.index') ?? false;
+        $canReplyGift = $menuAccess?->allows('gifts.reply.store') ?? false;
         $showActions = $canEdit || $canDelete;
         $tab = request('tab') === 'history' || !$canCreate ? 'history' : 'entry';
         $fieldClass = 'mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] placeholder:text-[var(--mw-muted)] focus:border-teal-500 focus:ring-teal-500';
@@ -19,6 +20,7 @@
     @endphp
 
     <div class="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8" x-data="expensePage()">
+        @include('gifts._close_prompt')
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-xs font-extrabold uppercase tracking-[.18em] text-teal-700 dark:text-teal-300">Arus kas keluar</p>
@@ -74,7 +76,7 @@
                         <h2 class="text-lg font-bold text-[var(--mw-ink)]">Pengeluaran baru</h2>
                         <p class="mt-1 text-sm text-[var(--mw-muted)]">Isi detail transaksi. Saldo akun akan dihitung ulang otomatis.</p>
                     </div>
-                    <form method="POST" action="{{ route('pengeluaran.transaksi.store') }}" class="mt-6 grid gap-5 sm:grid-cols-2">
+                    <form method="POST" action="{{ route('pengeluaran.transaksi.store') }}" class="mt-6 grid gap-5 sm:grid-cols-2" x-data="{ isGiftReply: {{ old('is_gift_reply') ? 'true' : 'false' }} }">
                         @csrf
                         <div>
                             <label for="opening_balance_id" class="{{ $labelClass }}">Ambil dari akun <span class="text-red-500">*</span></label>
@@ -113,6 +115,35 @@
                             <label for="description" class="{{ $labelClass }}">Catatan <span class="font-normal text-[var(--mw-muted)]">(opsional)</span></label>
                             <textarea name="description" id="description" rows="3" placeholder="Contoh: belanja kebutuhan bulanan" class="{{ $fieldClass }}">{{ old('description') }}</textarea>
                         </div>
+                        @if ($canReplyGift)
+                        <div class="sm:col-span-2 rounded-xl border border-[var(--mw-line)] bg-[var(--mw-bg)]/40 p-4">
+                            <label class="flex items-center gap-3 text-sm font-semibold text-[var(--mw-ink)]">
+                                <input type="checkbox" name="is_gift_reply" value="1" x-model="isGiftReply" class="rounded border-[var(--mw-line)] text-teal-600 focus:ring-teal-500">
+                                Ini untuk hadiah / balas budi
+                            </label>
+                            <p class="mt-1 text-xs text-[var(--mw-muted)]">Centang jika pengeluaran ini membiayai balasan untuk hadiah diterima yang masih outstanding.</p>
+                            <div x-show="isGiftReply" x-cloak class="mt-4 grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label for="gift_parent_id" class="{{ $labelClass }}">Kode hadiah outstanding *</label>
+                                    <select name="gift_parent_id" id="gift_parent_id" :disabled="!isGiftReply" :required="isGiftReply" class="{{ $fieldClass }}">
+                                        <option value="">Pilih kode hadiah diterima</option>
+                                        @foreach ($outstandingGifts as $gift)
+                                            <option value="{{ $gift->id }}" @selected(old('gift_parent_id') == $gift->id)>{{ $gift->code }} · {{ $gift->person?->name ?? 'Kontak tidak tersedia' }} · {{ $gift->gift_date?->format('d M Y') ?? 'Tanpa tanggal' }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('gift_parent_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="gift_type" class="{{ $labelClass }}">Bentuk hadiah</label>
+                                    <select name="gift_type" id="gift_type" :disabled="!isGiftReply" class="{{ $fieldClass }}">
+                                        <option value="item" @selected(old('gift_type', 'item') === 'item')>Barang</option>
+                                        <option value="cash" @selected(old('gift_type') === 'cash')>Uang</option>
+                                        <option value="service" @selected(old('gift_type') === 'service')>Jasa</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
                         <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--mw-line)] pt-5">
                             <p class="text-xs text-[var(--mw-muted)]">Pastikan akun dan nominal sudah benar.</p>
                             <button type="submit" class="rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-700">Simpan pengeluaran</button>
@@ -177,7 +208,7 @@
                                 <td class="whitespace-nowrap px-4 py-4 font-medium">{{ $expense->transaction_date->format('d/m/Y') }}</td>
                                 <td class="whitespace-nowrap px-4 py-4">{{ $expense->openingBalance->name ?? 'Akun dihapus' }}</td>
                                 <td class="whitespace-nowrap px-4 py-4">{{ $expense->expenseType->name ?? 'Jenis dihapus' }}</td>
-                                <td class="max-w-[280px] truncate px-4 py-4 text-[var(--mw-muted)]" title="{{ $expense->description }}">{{ $expense->description ?: '—' }}</td>
+                                <td class="max-w-[280px] px-4 py-4 text-[var(--mw-muted)]"><span class="block truncate" title="{{ $expense->description }}">{{ $expense->description ?: '—' }}</span>@foreach ($expense->gifts as $gift)@if ($menuAccess?->allows('gifts.edit'))<a href="{{ route('gifts.edit', $gift) }}" class="mt-1 block text-xs font-bold text-teal-700 hover:underline dark:text-teal-300">Hadiah {{ $gift->code }}</a>@else<span class="mt-1 block text-xs font-bold text-teal-700 dark:text-teal-300">Hadiah {{ $gift->code }}</span>@endif @endforeach</td>
                                 <td class="whitespace-nowrap px-4 py-4 text-right font-extrabold text-rose-700 dark:text-rose-300">- Rp {{ number_format((float) $expense->amount, 2, ',', '.') }}</td>
                                 @if ($showActions)
                                 <td class="whitespace-nowrap px-4 py-4 text-right">

@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Expense;
 use App\Models\ExpenseType;
+use App\Models\Gift;
 use App\Models\OpeningBalance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Support\DataGrid;
 
 class ExpenseController extends Controller
@@ -41,6 +43,7 @@ class ExpenseController extends Controller
         });
 
         $expenseTypes = ExpenseType::orderBy('name')->get(['id', 'name']);
+        $outstandingGifts = Gift::outstanding()->with('person:id,name')->orderByDesc('gift_date')->orderByDesc('id')->get();
 
         $baseQuery = Expense::query()->where('user_id', $userId);
         $monthStart = now()->startOfMonth()->toDateString();
@@ -50,7 +53,7 @@ class ExpenseController extends Controller
         $totalCount = (clone $baseQuery)->count();
 
         $expenses = DataGrid::paginate(
-            $baseQuery->with(['openingBalance:id,name', 'expenseType:id,name']),
+            $baseQuery->with(['openingBalance:id,name', 'expenseType:id,name', 'gifts:id,expense_id']),
             $request,
             ['description', 'openingBalance.name', 'expenseType.name'],
             [
@@ -75,7 +78,7 @@ class ExpenseController extends Controller
             ],
         );
 
-        return view('pengeluaran.transaksi.index', compact('accounts', 'expenseTypes', 'expenses', 'monthTotal', 'monthCount', 'totalCount'));
+        return view('pengeluaran.transaksi.index', compact('accounts', 'expenseTypes', 'outstandingGifts', 'expenses', 'monthTotal', 'monthCount', 'totalCount'));
     }
 
     private function validDate(string $value): bool
@@ -103,6 +106,9 @@ class ExpenseController extends Controller
     public function store(Request $request)
     {
         $userId = Auth::id();
+        if ($request->boolean('is_gift_reply') && ! ($request->attributes->get('menuAccess')?->allows('gifts.reply.store') ?? false)) {
+            abort(403);
+        }
 
         $validated = $request->validate([
             'opening_balance_id' => [
@@ -114,6 +120,10 @@ class ExpenseController extends Controller
             'transaction_date'  => ['required', 'date'],
             'formatted_amount'  => ['required', 'string'],
             'description'       => ['nullable', 'string'],
+            'is_gift_reply' => ['nullable', 'boolean'],
+            'gift_parent_id' => [Rule::requiredIf($request->boolean('is_gift_reply')), 'nullable', 'integer',
+                Rule::exists('gifts', 'id')->where('direction', 'received')->whereNull('reply_to_gift_id')->whereNull('closed_at')],
+            'gift_type' => ['nullable', 'in:cash,item,service'],
         ]);
 
         $amount = $this->normalizeAmount($validated['formatted_amount']);
@@ -127,8 +137,8 @@ class ExpenseController extends Controller
         $openingBalance = OpeningBalance::where('user_id', $userId)
             ->findOrFail($openingBalanceId, ['bank_id', 'id']);
 
-        DB::transaction(function () use ($validated, $userId, $amount, $openingBalance) {
-            Expense::create([
+        $parentId = DB::transaction(function () use ($validated, $userId, $amount, $openingBalance, $request) {
+            $expense = Expense::create([
                 'user_id'            => $userId,
                 'opening_balance_id' => $validated['opening_balance_id'],
                 'bank_id'            => $openingBalance->bank_id,
@@ -137,9 +147,33 @@ class ExpenseController extends Controller
                 'amount'             => $amount,
                 'description'        => $validated['description'] ?? null,
             ]);
+
+            if (! $request->boolean('is_gift_reply')) return null;
+
+            $parent = Gift::whereKey($validated['gift_parent_id'])->lockForUpdate()->first();
+            if (! $parent || $parent->direction !== 'received' || $parent->reply_to_gift_id || $parent->closed_at) {
+                throw ValidationException::withMessages(['gift_parent_id' => 'Kode hadiah ini sudah selesai atau tidak tersedia.']);
+            }
+            Gift::create([
+                'user_id' => $userId,
+                'person_id' => $parent->person_id,
+                'direction' => 'given',
+                'gift_type' => $validated['gift_type'] ?? 'item',
+                'gift_date' => $validated['transaction_date'],
+                'event' => $parent->event,
+                'note' => $validated['description'] ?? null,
+                'expense_id' => $expense->id,
+                'reply_to_gift_id' => $parent->id,
+            ]);
+
+            return $parent->id;
         });
 
-        return to_route('pengeluaran.transaksi.index', ['tab' => 'history'])->with('status', 'Transaksi pengeluaran berhasil disimpan.');
+        $redirect = to_route('pengeluaran.transaksi.index', ['tab' => 'history'])
+            ->with('status', 'Transaksi pengeluaran berhasil disimpan.');
+        if ($parentId) $redirect->with('ask_close_gift_id', $parentId);
+
+        return $redirect;
     }
 
     /**

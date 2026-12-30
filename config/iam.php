@@ -47,7 +47,7 @@ return [
             'create' => ['gifts.store', 'gifts.create'],
             'edit' => ['gifts.update', 'gifts.edit'],
             'delete' => ['gifts.destroy'],
-            'reply' => ['gifts.reply.form', 'gifts.reply.store'],
+            'reply' => ['gifts.reply.form', 'gifts.reply.store', 'gifts.close', 'gifts.reopen'],
         ]],
         'hp.payables.index' => ['label' => 'Utang', 'routes' => [
             'view' => ['hp.payables.index'],

@@ -1,86 +1,21 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
-            Edit Kado
-        </h2>
-    </x-slot>
-
-    <div class="py-12">
-        <div class="mx-auto max-w-3xl sm:px-6 lg:px-8">
-
-            {{-- Error summary --}}
-            @if ($errors->any())
-                <div class="mb-4 rounded-lg bg-red-500/20 p-4 text-sm text-red-500">
-                    <ul class="list-disc ps-5">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
+    <div class="mx-auto max-w-4xl px-4 pb-12 pt-8 sm:px-6 lg:px-8">
+        <p class="text-xs font-extrabold uppercase tracking-[.18em] text-teal-700 dark:text-teal-300">Transaksi hadiah</p>
+        <h1 class="mt-1 text-2xl font-extrabold text-[var(--mw-ink)] sm:text-3xl">Edit {{ $gift->code }}</h1>
+        <p class="mt-2 text-sm text-[var(--mw-muted)]">Perbarui detail hadiah dan hubungannya dengan hadiah induk atau pengeluaran.</p>
+        @if ($errors->any())<div role="alert" class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200"><strong>Periksa kembali data:</strong><ul class="mt-2 list-disc pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+        <section class="mt-7 rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] p-5 shadow-sm sm:p-7">
+            @if ($gift->direction === 'received' && ! $gift->reply_to_gift_id)
+                <div class="mb-6 rounded-xl bg-teal-50 p-4 text-sm text-teal-900 dark:bg-teal-900/25 dark:text-teal-100">
+                    {{ $gift->statusLabel() }} · {{ $gift->replies()->count() }} balasan tercatat.
+                    @if (! $gift->closed_at && (request()->attributes->get('menuAccess')?->allows('gifts.reply.form') ?? false))
+                        <a href="{{ route('gifts.reply.form', $gift) }}" class="ml-2 font-bold underline">Tambah balasan</a>
+                    @endif
                 </div>
             @endif
-
-            <div class="overflow-hidden bg-white shadow-sm dark:bg-gray-800 sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100">
-                    <div class="mb-4 flex items-start justify-between gap-4">
-                        <div>
-                            <h3 class="text-lg font-semibold">Form Edit</h3>
-                            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                                Perbarui data kado. Status balasan dihitung otomatis.
-                            </p>
-                        </div>
-
-                        <a href="{{ route('gifts.index', ['tab' => ($gift->direction ?? 'received')]) }}"
-                            class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50
-                                   dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-                            Kembali
-                        </a>
-                    </div>
-
-                    
-                    {{-- Info linking --}}
-                    @if ($gift->direction === 'received')
-                        @if ($gift->reply)
-                            <div class="mb-4 rounded-lg bg-emerald-500/10 p-4 text-sm text-emerald-400">
-                                Sudah dibalas.
-                                <a href="{{ route('gifts.edit', $gift->reply) }}"
-                                   class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
-                                    Edit balasan
-                                </a>
-                            </div>
-                        @else
-                            <div class="mb-4 rounded-lg bg-yellow-500/10 p-4 text-sm text-yellow-400">
-                                Belum dibalas.
-                                <a href="{{ route('gifts.reply.form', $gift) }}"
-                                   class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
-                                    Buat balasan
-                                </a>
-                            </div>
-                        @endif
-                    @else
-                        @if ($gift->originalGift)
-                            <div class="mb-4 rounded-lg bg-teal-500/10 p-4 text-sm text-teal-300">
-                                Ini adalah balasan untuk:
-                                <a href="{{ route('gifts.edit', $gift->originalGift) }}"
-                                   class="font-medium text-teal-600 hover:text-teal-900 dark:text-teal-400">
-                                    {{ $gift->originalGift->gift_date ? $gift->originalGift->gift_date->format('d/m/Y') : '-' }}
-                                    • {{ $gift->originalGift->event ?: '-' }}
-                                </a>
-                            </div>
-                        @endif
-                    @endif
-
-<form method="POST" action="{{ route('gifts.update', $gift) }}" class="space-y-6">
-                        @csrf
-                        @method('PUT')
-
-                        @include('gifts._form', [
-                            'gift' => $gift,
-                            'direction' => $gift->direction
-                        ])
-                    </form>
-                </div>
-            </div>
-
-        </div>
+            <form method="POST" action="{{ route('gifts.update', $gift) }}">@csrf @method('PUT')
+                @include('gifts._form', ['direction' => $gift->direction])
+            </form>
+        </section>
     </div>
 </x-app-layout>

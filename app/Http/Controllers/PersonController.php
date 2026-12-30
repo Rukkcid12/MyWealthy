@@ -50,10 +50,11 @@ class PersonController extends Controller
     public function show(Person $person)
     {
         $person->loadCount(['payables', 'receivables', 'receivedGifts', 'givenGifts']);
-        $history = $person->gifts()->with(['reply', 'originalGift'])->orderByDesc('gift_date')->orderByDesc('id')->get();
+        $history = $person->gifts()->with(['originalGift'])->withCount('replies')->orderByDesc('gift_date')->orderByDesc('id')->get();
         $receivedCount = $history->where('direction', 'received')->count();
         $givenCount = $history->where('direction', 'given')->count();
-        $notYetCount = $history->where('direction', 'received')->filter(fn ($gift) => ! $gift->reply)->count();
+        $notYetCount = $history->where('direction', 'received')
+            ->filter(fn ($gift) => ! $gift->reply_to_gift_id && ! $gift->closed_at)->count();
 
         return view('people.show', compact('person', 'history', 'receivedCount', 'givenCount', 'notYetCount'));
     }

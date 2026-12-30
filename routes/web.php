@@ -99,6 +99,8 @@ Route::middleware(['auth', 'verified', CheckMenu::class])->group(function () {
 
     Route::post('/gifts/{gift}/reply', [\App\Http\Controllers\GiftController::class, 'replyStore'])
     ->name('gifts.reply.store');
+    Route::post('/gifts/{gift}/close', [GiftController::class, 'close'])->name('gifts.close');
+    Route::post('/gifts/{gift}/reopen', [GiftController::class, 'reopen'])->name('gifts.reopen');
     });
 
     /*

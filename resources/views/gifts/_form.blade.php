@@ -1,149 +1,122 @@
 @php
-    // aman untuk create/edit
     $gift = $gift ?? null;
-
-    $isEdit = !is_null($gift) && !empty($gift->id);
-
-    $dir = old('direction', $direction ?? ($gift->direction ?? 'received'));
-
-    $selectedPerson = old('person_id', $personId ?? ($gift->person_id ?? ''));
-    $selectedType   = old('gift_type', $gift->gift_type ?? '');
-
-    // date nullable
-    $giftDate = old(
-        'gift_date',
-        !empty($gift?->gift_date) ? $gift->gift_date->toDateString() : ''
-    );
-
-    $event = old('event', $gift->event ?? '');
-
-    // DB kamu kolomnya "note"
-    $note = old('note', $gift->note ?? '');
-
-    $estimatedValue = old('estimated_value', $gift->estimated_value ?? '');
-
-    $relatedGiftId = old('related_gift_id', $gift->related_gift_id ?? '');
+    $replyToGift = $replyToGift ?? null;
+    $lockedDirection = $lockedDirection ?? false;
+    $direction = old('direction', $direction ?? $gift?->direction ?? 'received');
+    $selectedPerson = old('person_id', $personId ?? $gift?->person_id ?? '');
+    $selectedParent = old('reply_to_gift_id', $replyToGift?->id ?? $gift?->reply_to_gift_id ?? '');
+    $expenseAction = old('expense_action', $gift?->expense_id ? 'link' : 'none');
+    $fieldClass = 'mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] placeholder:text-[var(--mw-muted)] focus:border-teal-500 focus:ring-teal-500';
+    $labelClass = 'block text-sm font-semibold text-[var(--mw-ink)]';
 @endphp
-
-<div class="space-y-6">
-
-    {{-- Orang + Arah --}}
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+<div class="space-y-6" x-data="{ direction: @js($direction), expenseAction: @js($expenseAction) }" x-init="$watch('direction', value => { if (value === 'received') expenseAction = 'none' })">
+    <div class="grid gap-5 sm:grid-cols-2">
         <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">Kontak</label>
-            <select name="person_id" required
-                class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-                       dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                <option value="">-- Pilih Kontak --</option>
-                @foreach ($people as $p)
-                    <option value="{{ $p->id }}" @selected((string)$selectedPerson === (string)$p->id)>
-                        {{ $p->name }}{{ $p->relation ? ' - '.$p->relation : '' }}
-                    </option>
+            <label for="gift-person" class="{{ $labelClass }}">Kontak *</label>
+            @if ($lockedDirection)
+                <input type="hidden" name="person_id" value="{{ $selectedPerson }}">
+                <div class="{{ $fieldClass }} px-3 py-2.5">{{ $people->firstWhere('id', (int) $selectedPerson)?->name ?? 'Kontak tidak tersedia' }}</div>
+            @else
+                <select id="gift-person" name="person_id" required class="{{ $fieldClass }}">
+                    <option value="">Pilih kontak</option>
+                    @foreach ($people as $person)<option value="{{ $person->id }}" @selected((string) $selectedPerson === (string) $person->id)>{{ $person->name }}</option>@endforeach
+                </select>
+            @endif
+            @error('person_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="gift-direction" class="{{ $labelClass }}">Arah hadiah *</label>
+            @if ($lockedDirection)
+                <input type="hidden" name="direction" value="given">
+                <div class="{{ $fieldClass }} px-3 py-2.5">Diberikan</div>
+            @else
+                <select id="gift-direction" name="direction" required x-model="direction" class="{{ $fieldClass }}">
+                    <option value="received">Diterima</option><option value="given">Diberikan</option>
+                </select>
+            @endif
+            @error('direction')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+        </div>
+    </div>
+
+    <div>
+        <label for="gift-parent" class="{{ $labelClass }}">Membalas kode hadiah <span class="font-normal text-[var(--mw-muted)]">(opsional)</span></label>
+        @if ($replyToGift ?? false)
+            <input type="hidden" name="reply_to_gift_id" value="{{ $replyToGift->id }}">
+            <div class="{{ $fieldClass }} px-3 py-2.5">{{ $replyToGift->code }} · {{ $replyToGift->person?->name ?? 'Kontak' }}</div>
+        @else
+            <select id="gift-parent" name="reply_to_gift_id" class="{{ $fieldClass }}">
+                <option value="">Tidak ada — hadiah mandiri</option>
+                @foreach ($parents as $parent)
+                    <option value="{{ $parent->id }}" @selected((string) $selectedParent === (string) $parent->id)>{{ $parent->code }} · {{ $parent->direction === 'received' ? 'Diterima dari' : 'Diberikan kepada' }} {{ $parent->person?->name ?? 'Kontak' }}</option>
                 @endforeach
             </select>
-            @error('person_id') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
-        </div>
+        @endif
+        <p class="mt-1.5 text-xs text-[var(--mw-muted)]">Jika Anda memberi lebih dulu, biarkan kosong. Hadiah itu dapat menjadi induk saat ada balasan berikutnya.</p>
+        @error('reply_to_gift_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+    </div>
 
+    <div class="grid gap-5 sm:grid-cols-3">
         <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">Arah</label>
-            <select name="direction" required
-                class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-                       dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-                <option value="received" @selected($dir === 'received')>Diterima dari dia</option>
-                <option value="given" @selected($dir === 'given')>Diberikan ke dia</option>
+            <label for="gift-type" class="{{ $labelClass }}">Bentuk hadiah</label>
+            <select id="gift-type" name="gift_type" class="{{ $fieldClass }}">
+                <option value="item" @selected(old('gift_type', $gift?->gift_type ?? 'item') === 'item')>Barang</option>
+                <option value="cash" @selected(old('gift_type', $gift?->gift_type) === 'cash')>Uang</option>
+                <option value="service" @selected(old('gift_type', $gift?->gift_type) === 'service')>Jasa</option>
             </select>
-            @error('direction') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
+        </div>
+        <div>
+            <label for="gift-date" class="{{ $labelClass }}">Tanggal hadiah</label>
+            <input id="gift-date" type="date" name="gift_date" value="{{ old('gift_date', $gift?->gift_date?->toDateString() ?? now('Asia/Jakarta')->toDateString()) }}" class="{{ $fieldClass }}">
+        </div>
+        <div>
+            <label for="gift-value" class="{{ $labelClass }}">Nilai perkiraan</label>
+            <input id="gift-value" type="number" min="0" name="estimated_value" value="{{ old('estimated_value', $gift?->estimated_value) }}" placeholder="Opsional" class="{{ $fieldClass }}">
+        </div>
+        <div class="sm:col-span-3">
+            <label for="gift-event" class="{{ $labelClass }}">Acara</label>
+            <input id="gift-event" type="text" name="event" value="{{ old('event', $gift?->event) }}" maxlength="191" placeholder="Contoh: ulang tahun, pernikahan" class="{{ $fieldClass }}">
+        </div>
+        <div class="sm:col-span-3">
+            <label for="gift-note" class="{{ $labelClass }}">Catatan</label>
+            <textarea id="gift-note" name="note" rows="3" placeholder="Detail hadiah atau alasan" class="{{ $fieldClass }}">{{ old('note', $gift?->note) }}</textarea>
         </div>
     </div>
 
-    {{-- Tipe + Tanggal + Acara --}}
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
-                Tipe kado <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(opsional)</span>
-            </label>
-            <select name="gift_type"
-              class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-                     dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-              <option value="">-- Tidak diisi --</option>
-              <option value="cash" @selected($selectedType === 'cash')>Uang</option>
-              <option value="item" @selected($selectedType === 'item')>Barang</option>
-              <option value="service" @selected($selectedType === 'service')>Jasa</option>
+    <section x-show="direction === 'given'" x-cloak class="rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-bg)]/40 p-5">
+        <h3 class="font-bold text-[var(--mw-ink)]">Hubungkan dengan pengeluaran</h3>
+        <p class="mt-1 text-sm text-[var(--mw-muted)]">Pilih transaksi yang sudah ada atau buat pengeluaran baru. Nilai hadiah tidak dihitung ulang sebagai arus kas.</p>
+        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+            <label class="flex items-center gap-2 text-sm text-[var(--mw-ink)]"><input type="radio" name="expense_action" value="none" x-model="expenseAction" class="text-teal-600">Tanpa pengeluaran</label>
+            <label class="flex items-center gap-2 text-sm text-[var(--mw-ink)]"><input type="radio" name="expense_action" value="link" x-model="expenseAction" class="text-teal-600">Tautkan yang ada</label>
+            @if ($canCreateExpense)<label class="flex items-center gap-2 text-sm text-[var(--mw-ink)]"><input type="radio" name="expense_action" value="create" x-model="expenseAction" class="text-teal-600">Buat pengeluaran</label>@endif
+        </div>
+        <div x-show="expenseAction === 'link'" x-cloak class="mt-4">
+            <label for="gift-expense" class="{{ $labelClass }}">Transaksi pengeluaran *</label>
+            <select id="gift-expense" name="expense_id" :disabled="direction !== 'given' || expenseAction !== 'link'" :required="direction === 'given' && expenseAction === 'link'" class="{{ $fieldClass }}">
+                <option value="">Pilih transaksi</option>
+                @foreach ($expenses as $expense)
+                    <option value="{{ $expense->id }}" @selected((string) old('expense_id', $gift?->expense_id) === (string) $expense->id)>{{ $expense->transaction_date?->format('d M Y') }} · {{ $expense->openingBalance?->name ?? 'Akun' }} · Rp {{ number_format((float) $expense->amount, 0, ',', '.') }} · {{ $expense->description }}{{ $expense->trashed() ? ' (dihapus)' : '' }}</option>
+                @endforeach
             </select>
-            @error('gift_type') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
+            @error('expense_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
+        @if ($canCreateExpense)
+            <div x-show="expenseAction === 'create'" x-cloak class="mt-4 grid gap-4 sm:grid-cols-2">
+                <div><label class="{{ $labelClass }}">Akun sumber *</label><select name="new_expense_opening_balance_id" :disabled="direction !== 'given' || expenseAction !== 'create'" :required="direction === 'given' && expenseAction === 'create'" class="{{ $fieldClass }}"><option value="">Pilih akun</option>@foreach ($accounts as $account)<option value="{{ $account->id }}" @selected(old('new_expense_opening_balance_id') == $account->id)>{{ $account->name }}</option>@endforeach</select></div>
+                <div><label class="{{ $labelClass }}">Jenis pengeluaran *</label><select name="new_expense_type_id" :disabled="direction !== 'given' || expenseAction !== 'create'" :required="direction === 'given' && expenseAction === 'create'" class="{{ $fieldClass }}"><option value="">Pilih jenis</option>@foreach ($expenseTypes as $type)<option value="{{ $type->id }}" @selected(old('new_expense_type_id') == $type->id)>{{ $type->name }}</option>@endforeach</select></div>
+                <div><label class="{{ $labelClass }}">Nominal pengeluaran *</label><input type="number" min="0.01" step="0.01" name="new_expense_amount" value="{{ old('new_expense_amount') }}" :disabled="direction !== 'given' || expenseAction !== 'create'" :required="direction === 'given' && expenseAction === 'create'" class="{{ $fieldClass }}"></div>
+                <div><label class="{{ $labelClass }}">Tanggal pengeluaran *</label><input type="date" name="new_expense_date" value="{{ old('new_expense_date', now('Asia/Jakarta')->toDateString()) }}" :disabled="direction !== 'given' || expenseAction !== 'create'" :required="direction === 'given' && expenseAction === 'create'" class="{{ $fieldClass }}"></div>
+                <div class="sm:col-span-2"><label class="{{ $labelClass }}">Keterangan pengeluaran</label><input type="text" name="new_expense_description" maxlength="255" value="{{ old('new_expense_description') }}" :disabled="direction !== 'given' || expenseAction !== 'create'" placeholder="Contoh: kado ulang tahun" class="{{ $fieldClass }}"></div>
+                @foreach (['new_expense_opening_balance_id', 'new_expense_type_id', 'new_expense_amount', 'new_expense_date', 'new_expense_description'] as $field)
+                    @error($field)<p class="text-xs text-red-600 sm:col-span-2">{{ $message }}</p>@enderror
+                @endforeach
+            </div>
+        @endif
+        @error('expense_action')<p class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+    </section>
 
-        <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
-                Tanggal <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(opsional)</span>
-            </label>
-            <input type="date" name="gift_date" value="{{ $giftDate }}"
-                class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-                       dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-            @error('gift_date') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
-        </div>
-
-        <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
-                Acara <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(opsional)</span>
-            </label>
-            <input type="text" name="event" value="{{ $event }}" maxlength="191"
-                placeholder="Ultah, syukuran, dll"
-                class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-                       dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-            @error('event') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
-        </div>
-    </div>
-
-    {{-- Catatan --}}
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div>
-        <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
-            Catatan <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(opsional)</span>
-        </label>
-        <textarea name="note" rows="3"
-            class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-                   dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-            placeholder="boleh kosong...">{{ $note }}</textarea>
-        @error('note') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
-        </div>
-    </div>
-
-    {{-- Nilai + Related --}}
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
-                Nilai estimasi <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(opsional)</span>
-            </label>
-            <input type="number" min="0" name="estimated_value" value="{{ $estimatedValue }}"
-                class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-                       dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-            @error('estimated_value') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
-        </div>
-
-        <div>
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
-                Related Gift ID <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(opsional, advanced)</span>
-            </label>
-            <input type="number" min="1" name="related_gift_id" value="{{ $relatedGiftId }}"
-                placeholder="biarkan kosong"
-                class="block w-full rounded-md border-gray-300 bg-gray-50 text-gray-900
-                       dark:border-gray-600 dark:bg-gray-700 dark:text-white">
-            @error('related_gift_id') <div class="mt-1 text-xs text-red-500">{{ $message }}</div> @enderror
-        </div>
-    </div>
-
-    {{-- Actions --}}
-    <div class="flex flex-wrap items-center gap-2 pt-2">
-        <button type="submit"
-            class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800">
-            {{ $isEdit ? 'Simpan Perubahan' : 'Simpan' }}
-        </button>
-
-        <a href="{{ route('gifts.index', ['tab' => $dir]) }}"
-            class="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50
-                   dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-            Batal
-        </a>
+    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--mw-line)] pt-5">
+        <a href="{{ route('gifts.index', ['tab' => $direction]) }}" class="rounded-xl border border-[var(--mw-line)] px-4 py-2.5 text-sm font-semibold text-[var(--mw-ink)]">Batal</a>
+        <button type="submit" class="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-700">{{ $gift ? 'Simpan perubahan' : 'Simpan hadiah' }}</button>
     </div>
 </div>
