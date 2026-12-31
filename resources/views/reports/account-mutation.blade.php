@@ -7,7 +7,7 @@
                 <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-[var(--mw-ink)] sm:text-3xl">Mutasi bank</h1>
                 <p class="mt-2 text-sm text-[var(--mw-muted)]">Seluruh pergerakan akun berasal dari jurnal bank, termasuk saldo awal, penyesuaian, transfer, utang, dan piutang.</p>
             </div>
-            @if ($accountId && (request()->attributes->get('menuAccess')?->allows('reports.account-mutation.export') ?? false))
+            @if ($accounts->isNotEmpty() && (request()->attributes->get('menuAccess')?->allows('reports.account-mutation.export') ?? false))
                 <a href="{{ route('reports.account-mutation.export', request()->query()) }}" class="inline-flex items-center rounded-xl border border-[var(--mw-line)] bg-[var(--mw-paper)] px-4 py-2.5 text-sm font-bold text-[var(--mw-ink)] hover:border-teal-400 hover:text-teal-700">Unduh CSV</a>
             @endif
         </div>
@@ -18,16 +18,21 @@
 
         <section class="mt-7 rounded-2xl border border-[var(--mw-line)] bg-[var(--mw-paper)] p-5 shadow-sm sm:p-6">
             <h2 class="text-lg font-bold text-[var(--mw-ink)]">Filter mutasi</h2>
-            <p class="mt-1 text-sm text-[var(--mw-muted)]">Pilih pemilik, akun bank, dan rentang tanggal transaksi.</p>
+            <p class="mt-1 text-sm text-[var(--mw-muted)]">{{ $canViewAll ? 'Pilih pemilik, akun bank, dan rentang tanggal transaksi.' : 'Pilih akun bank dan rentang tanggal transaksi.' }}</p>
             <form method="GET" action="{{ route('reports.account-mutation') }}" class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                @if ($canViewAll)
                 <label class="text-xs font-semibold text-[var(--mw-muted)]">Pemilik
                     <select name="owner" class="{{ $fieldClass }}" onchange="this.form.elements.account_id.value = ''">
                         <option value="">Semua pemilik</option>
                         @foreach ($owners as $owner)<option value="{{ $owner->id }}" @selected((string) $ownerId === (string) $owner->id)>{{ $owner->name }}</option>@endforeach
                     </select>
                 </label>
+                @else
+                <div class="text-xs font-semibold text-[var(--mw-muted)]">Pemilik<span class="mt-1.5 block py-2.5 text-sm text-[var(--mw-ink)]">Data saya</span></div>
+                @endif
                 <label class="text-xs font-semibold text-[var(--mw-muted)]">Akun bank
                     <select name="account_id" class="{{ $fieldClass }}">
+                        <option value="" @selected($accountId === null)>Semua akun</option>
                         @foreach ($accounts as $item)
                             <option value="{{ $item->id }}" @selected((int) $accountId === (int) $item->id)>{{ $item->name }} · {{ $item->owner_name ?? 'Tanpa pemilik' }}</option>
                         @endforeach
@@ -69,7 +74,7 @@
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--mw-line)] px-5 py-5 sm:px-6">
                 <div>
                     <h2 class="text-lg font-bold text-[var(--mw-ink)]">{{ $summary['account'] }}</h2>
-                    <p class="mt-1 text-sm text-[var(--mw-muted)]">{{ $account?->bank_name ?? 'Bank tidak tersedia' }}{{ $account?->account_number ? ' · '.$account->account_number : '' }}{{ $account?->owner_name ? ' · '.$account->owner_name : '' }}</p>
+                    <p class="mt-1 text-sm text-[var(--mw-muted)]">{{ $account?->bank_name ?? ($ownerId ? 'Seluruh akun pemilik terpilih' : 'Seluruh akun anggota') }}{{ $account?->account_number ? ' · '.$account->account_number : '' }}{{ $account?->owner_name ? ' · '.$account->owner_name : '' }}</p>
                 </div>
                 <form method="GET" action="{{ route('reports.account-mutation') }}" class="flex items-end gap-2">
                     @if ($ownerId)<input type="hidden" name="owner" value="{{ $ownerId }}">@endif
@@ -85,12 +90,13 @@
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-[var(--mw-line)] text-sm">
                     <thead class="bg-teal-50/60 text-left text-xs font-bold uppercase tracking-wider text-[var(--mw-muted)] dark:bg-teal-900/20">
-                        <tr><th class="px-5 py-3">Tanggal</th><th class="px-5 py-3">Jenis</th><th class="px-5 py-3">Referensi dan keterangan</th><th class="px-5 py-3 text-right">Masuk</th><th class="px-5 py-3 text-right">Keluar</th><th class="px-5 py-3 text-right">Saldo</th></tr>
+                        <tr><th class="px-5 py-3">Tanggal</th><th class="px-5 py-3">Akun</th><th class="px-5 py-3">Jenis</th><th class="px-5 py-3">Referensi dan keterangan</th><th class="px-5 py-3 text-right">Masuk</th><th class="px-5 py-3 text-right">Keluar</th><th class="px-5 py-3 text-right">Saldo</th></tr>
                     </thead>
                     <tbody class="divide-y divide-[var(--mw-line)] text-[var(--mw-ink)]">
                         @forelse ($rows as $row)
                             <tr class="{{ $row['code'] === 'SA' ? 'bg-amber-50/70 dark:bg-amber-900/15' : 'hover:bg-teal-50/40 dark:hover:bg-teal-900/10' }}">
                                 <td class="whitespace-nowrap px-5 py-4"><span class="font-semibold">{{ \Carbon\Carbon::parse($row['date'])->translatedFormat('d M Y') }}</span><span class="mt-1 block text-xs text-[var(--mw-muted)]">Entry {{ \Carbon\Carbon::parse($row['entry_at'])->format('d M Y H:i') }}</span></td>
+                                <td class="min-w-52 px-5 py-4 text-xs text-[var(--mw-muted)]">{{ $row['account'] }}</td>
                                 <td class="px-5 py-4"><span class="inline-flex rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">{{ $row['code'] }}</span><span class="mt-1 block whitespace-nowrap text-xs text-[var(--mw-muted)]">{{ $row['type'] }}</span></td>
                                 <td class="min-w-52 px-5 py-4"><span class="font-medium">{{ $row['desc'] }}</span><span class="mt-1 block text-xs text-[var(--mw-muted)]">{{ $row['ref'] }}</span></td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right font-semibold tabular-nums text-teal-700 dark:text-teal-300">{{ $row['debit'] > 0 ? 'Rp '.number_format($row['debit'], 2, ',', '.') : '—' }}</td>
@@ -98,7 +104,7 @@
                                 <td class="whitespace-nowrap px-5 py-4 text-right font-bold tabular-nums">Rp {{ number_format($row['running'], 2, ',', '.') }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-5 py-10 text-center text-sm text-[var(--mw-muted)]">Tidak ada mutasi pada periode ini.</td></tr>
+                            <tr><td colspan="7" class="px-5 py-10 text-center text-sm text-[var(--mw-muted)]">Tidak ada mutasi pada periode ini.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

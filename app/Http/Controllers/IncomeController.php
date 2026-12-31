@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Income;
 use App\Models\IncomeType;
 use App\Models\OpeningBalance;
+use App\Support\DataGrid;
+use App\Support\DebtAmount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use App\Support\DataGrid;
+use Illuminate\Validation\ValidationException;
 
 class IncomeController extends Controller
 {
@@ -87,16 +89,12 @@ class IncomeController extends Controller
         return $date !== false && $date->format('Y-m-d') === $value;
     }
 
-    private function normalizeAmount(string $formattedAmount): float
+    private function parseAmount(string $formattedAmount): float
     {
-        // 1. Hapus semua titik (pemisah ribuan)
-        $cleaned = str_replace('.', '', $formattedAmount);
-
-        // 2. Ganti koma (desimal IDR) menjadi titik (desimal PHP/DB)
-        $cleaned = str_replace(',', '.', $cleaned);
-
-        // 3. Konversi ke float
-        return (float) $cleaned;
+        return DebtAmount::parse($formattedAmount)
+            ?? throw ValidationException::withMessages([
+                'formatted_amount' => 'Masukkan nominal positif dengan format rupiah yang benar dan maksimal dua angka desimal.',
+            ]);
     }
 
     /**
@@ -114,15 +112,11 @@ class IncomeController extends Controller
             ],
             'income_type_id'         => ['required', Rule::exists('income_types', 'id')],
             'transaction_date'       => ['required', 'date'],
-            'formatted_amount'       => ['required', 'string'],
+            'formatted_amount'       => ['required', 'string', 'max:40'],
             'description'            => ['nullable', 'string'],
         ]);
 
-        $amount = $this->normalizeAmount($validated['formatted_amount']);
-
-        if (!is_finite($amount) || $amount <= 0) {
-            return back()->withInput()->withErrors(['formatted_amount' => 'Jumlah harus lebih dari 0.']);
-        }
+        $amount = $this->parseAmount($validated['formatted_amount']);
 
         // 1. Ambil ID akun yang dipilih
         $openingBalanceId = $validated['opening_balance_id'];
@@ -159,15 +153,11 @@ class IncomeController extends Controller
             ],
             'income_type_id'   => ['required', Rule::exists('income_types', 'id')],
             'transaction_date' => ['required', 'date'],
-            'formatted_amount' => ['required', 'string'],
+            'formatted_amount' => ['required', 'string', 'max:40'],
             'description'      => ['nullable', 'string'],
         ]);
 
-        $amount = $this->normalizeAmount($validated['formatted_amount']);
-
-        if (!is_finite($amount) || $amount <= 0) {
-            return back()->withInput()->withErrors(['formatted_amount' => 'Jumlah harus lebih dari 0.']);
-        }
+        $amount = $this->parseAmount($validated['formatted_amount']);
 
         $newId = (int)$validated['opening_balance_id'];
         $newAccount = OpeningBalance::where('user_id', $userId)->findOrFail($newId, ['bank_id']);

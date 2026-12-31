@@ -138,4 +138,78 @@ class ReportFlowTest extends TestCase
     {
         $this->get(route('reports.account-mutation'))->assertOk()->assertSee('Belum ada akun');
     }
+
+    public function test_member_scope_and_all_member_grant_apply_to_dashboard_reports_mutation_and_export(): void
+    {
+        $mine = $this->account($this->other, 'Bank Sari', 100);
+        $theirs = $this->account($this->admin, 'Bank Admin', 200);
+        $salary = IncomeType::create(['name' => 'Gaji', 'description' => '-']);
+        $food = ExpenseType::create(['name' => 'Makan', 'description' => '-']);
+        $this->transaction('incomes', $mine, 'income_type_id', $salary->id, '2026-03-05', 20, 'Pemasukan Sari');
+        $this->transaction('incomes', $theirs, 'income_type_id', $salary->id, '2026-03-05', 40, 'Pemasukan Admin');
+        $this->transaction('expenses', $mine, 'expense_type_id', $food->id, '2026-03-06', 5, 'Pengeluaran Sari');
+        $this->transaction('expenses', $theirs, 'expense_type_id', $food->id, '2026-03-06', 10, 'Pengeluaran Admin');
+        CurrentAmount::sync($mine->id);
+        CurrentAmount::sync($theirs->id);
+
+        $groupId = DB::table('iam_groups')->insertGetId(['name' => 'Pembaca laporan', 'active' => true, 'administrator' => false]);
+        DB::table('iam_members')->insert(['user_id' => $this->other->id, 'group_id' => $groupId]);
+        foreach (['dashboard', 'reports.incomes', 'reports.expenses', 'reports.account-mutation'] as $menuRoute) {
+            $menuId = DB::table('iam_menus')->where('route', $menuRoute)->value('id');
+            $viewId = DB::table('iam_actions')->where(['menu_id' => $menuId, 'code' => 'view'])->value('id');
+            DB::table('iam_grants')->insert(['group_id' => $groupId, 'action_id' => $viewId, 'effect' => 'allow']);
+        }
+        $mutationMenu = DB::table('iam_menus')->where('route', 'reports.account-mutation')->value('id');
+        $exportId = DB::table('iam_actions')->where(['menu_id' => $mutationMenu, 'code' => 'export'])->value('id');
+        DB::table('iam_grants')->insert(['group_id' => $groupId, 'action_id' => $exportId, 'effect' => 'allow']);
+
+        $this->actingAs($this->other->refresh());
+        $dates = ['start_date' => '2026-03-01', 'end_date' => '2026-03-31'];
+        $this->get(route('reports.incomes', $dates + ['owner' => $this->admin->id]))
+            ->assertOk()->assertSee('Pemasukan Sari')->assertDontSee('Pemasukan Admin');
+        $this->get(route('reports.expenses', $dates + ['owner' => 'all']))
+            ->assertOk()->assertSee('Pengeluaran Sari')->assertDontSee('Pengeluaran Admin');
+        $this->get(route('reports.incomes', $dates + ['account' => $theirs->id]))->assertForbidden();
+        $mutation = $this->get(route('reports.account-mutation', $dates + ['owner' => $this->admin->id]));
+        $mutation->assertOk()->assertSee('Bank Sari')->assertDontSee('Pemasukan Admin');
+        $this->assertEquals(100, $mutation->viewData('summary')['opening']);
+        $this->assertEquals(115, $mutation->viewData('summary')['closing']);
+        $this->get(route('reports.account-mutation', $dates + ['account_id' => $theirs->id]))->assertForbidden();
+        $this->get(route('reports.account-mutation.export', $dates + ['account_id' => $theirs->id]))->assertForbidden();
+        $ownCsvResponse = $this->get(route('reports.account-mutation.export', $dates + ['owner' => $this->admin->id]));
+        $ownCsvResponse->assertOk();
+        ob_start();
+        $ownCsvResponse->baseResponse->sendContent();
+        $ownCsv = ob_get_clean();
+        $this->assertStringContainsString('Bank Sari', $ownCsv);
+        $this->assertStringNotContainsString('Bank Admin', $ownCsv);
+        $dashboardDates = ['mode' => 'custom', 'from' => '2026-03-01', 'to' => '2026-03-31'];
+        $ownDashboard = $this->get(route('dashboard', $dashboardDates + ['uid' => 'all']));
+        $ownDashboard->assertOk()->assertDontSee('Semua anggota</option>', false);
+        $this->assertEquals(20, $ownDashboard->viewData('totalIncome'));
+        $this->assertEquals(5, $ownDashboard->viewData('totalExpense'));
+        $recent = $this->get(route('dashboard.recent-transactions', ['uid' => 'all']));
+        $recent->assertOk()->assertSee('Pemasukan Sari')->assertDontSee('Pemasukan Admin');
+
+        foreach (['dashboard', 'reports.incomes', 'reports.expenses', 'reports.account-mutation'] as $menuRoute) {
+            $menuId = DB::table('iam_menus')->where('route', $menuRoute)->value('id');
+            $allId = DB::table('iam_actions')->where(['menu_id' => $menuId, 'code' => 'view_all'])->value('id');
+            DB::table('iam_grants')->insert(['group_id' => $groupId, 'action_id' => $allId, 'effect' => 'allow']);
+        }
+        $this->get(route('reports.incomes', $dates + ['owner' => $this->admin->id]))
+            ->assertOk()->assertSee('Pemasukan Admin')->assertDontSee('Pemasukan Sari');
+        $this->get(route('reports.expenses', $dates))
+            ->assertOk()->assertSee('Pengeluaran Admin')->assertSee('Pengeluaran Sari');
+        $allMutation = $this->get(route('reports.account-mutation', $dates));
+        $allMutation->assertOk()->assertSee('Bank Admin')->assertSee('Bank Sari');
+        $this->assertEquals(300, $allMutation->viewData('summary')['opening']);
+        $this->assertEquals(345, $allMutation->viewData('summary')['closing']);
+        $this->assertEquals(320, $allMutation->viewData('rows')->first()['running']);
+        $this->get(route('dashboard.recent-transactions', ['uid' => 'all']))
+            ->assertOk()->assertSee('Pemasukan Admin')->assertSee('Pemasukan Sari');
+        $allDashboard = $this->get(route('dashboard', $dashboardDates + ['uid' => 'all']));
+        $allDashboard->assertOk()->assertSee('Semua anggota</option>', false);
+        $this->assertEquals(60, $allDashboard->viewData('totalIncome'));
+        $this->assertEquals(15, $allDashboard->viewData('totalExpense'));
+    }
 }

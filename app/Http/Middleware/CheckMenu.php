@@ -22,10 +22,10 @@ class CheckMenu
         $access = new MenuAccess($request->user());
         $request->attributes->set('menuAccess', $access);
         $route = $request->route()->getName();
-        if ($route === 'profile.destroy' && $access->admin) {
+        if ($route === 'profile.deactivate' && $access->admin) {
             abort(403);
         }
-        if (! in_array($route, ['profile.edit', 'profile.update', 'profile.destroy'], true) && ! $access->allows($route)) {
+        if (! in_array($route, ['profile.edit', 'profile.update', 'profile.deactivate'], true) && ! $access->allows($route)) {
             if ($route === 'dashboard' && ! $request->expectsJson()) {
                 $first = array_key_first($access->menus);
 

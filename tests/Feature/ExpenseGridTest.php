@@ -137,4 +137,32 @@ class ExpenseGridTest extends TestCase
             'amount' => 250.00,
         ]);
     }
+
+    public function test_invalid_expense_amount_is_rejected_without_changing_transaction_or_journal(): void
+    {
+        $fields = [
+            'opening_balance_id' => $this->accountId,
+            'expense_type_id' => $this->typeId,
+            'transaction_date' => '2026-12-21',
+            'description' => 'Belanja',
+        ];
+        $this->post('/pengeluaran/transaksi', $fields + ['formatted_amount' => '1.250,50'])
+            ->assertRedirect();
+        $expenseId = DB::table('expenses')->value('id');
+
+        foreach (['1abc', '1,2,3', '1.000,123', '0', '99999999999999'] as $invalid) {
+            $this->post('/pengeluaran/transaksi', $fields + ['formatted_amount' => $invalid])
+                ->assertSessionHasErrors('formatted_amount');
+            $this->put('/pengeluaran/transaksi/'.$expenseId, $fields + ['formatted_amount' => $invalid])
+                ->assertSessionHasErrors('formatted_amount');
+        }
+
+        $this->assertDatabaseCount('expenses', 1);
+        $this->assertDatabaseHas('expenses', ['id' => $expenseId, 'amount' => 1250.50]);
+        $this->assertDatabaseHas('bank_tran', [
+            'source_table' => 'expenses', 'source_id' => $expenseId,
+            'transaction_type' => 'TK', 'nominal' => -1250.50,
+        ]);
+        $this->assertEqualsWithDelta(98749.50, (float) DB::table('opening_balances')->where('id', $this->accountId)->value('current_amount'), 0.01);
+    }
 }

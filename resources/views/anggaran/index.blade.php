@@ -11,7 +11,7 @@
     <div class="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8">
         <p class="text-xs font-extrabold uppercase tracking-[.18em] text-teal-700 dark:text-teal-300">Master Data</p>
         <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-[var(--mw-ink)] sm:text-3xl">Anggaran</h1>
-        <p class="mt-2 text-sm text-[var(--mw-muted)]">Anggaran otomatis berasal dari rata-rata pengeluaran 12 bulan kalender sebelumnya. Anda dapat mengeditnya; nilai manual tidak akan ditimpa.</p>
+        <p class="mt-2 text-sm text-[var(--mw-muted)]">Anggaran otomatis berasal dari rata-rata pengeluaran 12 bulan kalender sebelumnya dan ikut berubah jika transaksi lama diperbaiki. Anggaran manual tetap sesuai nilai yang Anda tetapkan.</p>
 
         @if (session('success'))
             <div role="status" class="mt-6 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-900/25 dark:text-teal-100">{{ session('success') }}</div>

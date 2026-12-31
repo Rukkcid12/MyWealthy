@@ -76,30 +76,21 @@ class ProfileController extends Controller
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
 
-    /**
-     * Hapus akun user (bawaan Breeze).
-     */
-    public function destroy(Request $request): RedirectResponse
+    /** Nonaktifkan akun tanpa menghapus identitas dan riwayat keuangan. */
+    public function deactivate(Request $request): RedirectResponse
     {
-        // Validasi password konfirmasi sebelum hapus akun
-        $request->validateWithBag('userDeletion', [
+        $request->validateWithBag('userDeactivation', [
             'password' => ['required', 'current_password'],
         ]);
 
         $user = $request->user();
-
-        // (Opsional) Hapus foto profil user dari storage saat akun dihapus
-        if ($user->photo && Storage::disk('public')->exists($user->photo)) {
-            Storage::disk('public')->delete($user->photo);
-        }
+        $user->is_active = false;
+        $user->save();
 
         Auth::logout();
-
-        $user->delete();
-
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return Redirect::to('/');
+        return Redirect::route('login')->with('status', 'Akun Anda telah dinonaktifkan. Hubungi administrator jika ingin mengaktifkannya kembali.');
     }
 }

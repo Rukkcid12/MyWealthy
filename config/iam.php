@@ -3,6 +3,7 @@
 return [
     'actions' => [
         'view' => 'Lihat',
+        'view_all' => 'Lihat semua anggota',
         'create' => 'Tambah',
         'edit' => 'Ubah',
         'delete' => 'Hapus',
@@ -13,6 +14,7 @@ return [
     ], 'menus' => [
         'dashboard' => ['label' => 'Dashboard', 'routes' => [
             'view' => ['dashboard', 'dashboard.recent-transactions'],
+            'view_all' => [],
         ]],
         'cashbank.index' => ['label' => 'Kas & Bank', 'routes' => [
             'view' => ['cashbank.index'],
@@ -77,12 +79,15 @@ return [
         ]],
         'reports.incomes' => ['label' => 'Laporan pemasukan', 'routes' => [
             'view' => ['reports.incomes'],
+            'view_all' => [],
         ]],
         'reports.expenses' => ['label' => 'Laporan pengeluaran', 'routes' => [
             'view' => ['reports.expenses'],
+            'view_all' => [],
         ]],
         'reports.account-mutation' => ['label' => 'Mutasi akun', 'routes' => [
             'view' => ['reports.account-mutation'],
+            'view_all' => [],
             'export' => ['reports.account-mutation.export'],
         ]],
         'saldo.awal.index' => ['label' => 'Saldo awal', 'routes' => [

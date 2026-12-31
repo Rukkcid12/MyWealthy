@@ -72,7 +72,7 @@
 
         <div class="mt-6">
             <x-data-grid id="report-transactions" :rows="$history" :action="route($route)" :reset-url="route($route)"
-                title="Rincian transaksi" description="Cari transaksi, pilih pemilik dan akun, lalu telusuri halaman riwayat."
+                title="Rincian transaksi" :description="$canViewAll ? 'Cari transaksi, pilih pemilik dan akun, lalu telusuri halaman riwayat.' : 'Cari transaksi dan akun, lalu telusuri halaman riwayat.'"
                 search-placeholder="Cari catatan, jenis, bank, atau pemilik...">
                 <x-slot:filters>
                     <label class="text-xs font-semibold text-[var(--mw-muted)]">Dari tanggal
@@ -81,12 +81,16 @@
                     <label class="text-xs font-semibold text-[var(--mw-muted)]">Sampai tanggal
                         <input type="date" name="end_date" value="{{ $end }}" class="mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500">
                     </label>
+                    @if ($canViewAll)
                     <label class="text-xs font-semibold text-[var(--mw-muted)]">Pemilik
-                        <select name="owner" class="mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500">
+                        <select name="owner" class="mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500" onchange="this.form.elements.account.value = ''">
                             <option value="">Semua pemilik</option>
                             @foreach ($owners as $owner)<option value="{{ $owner->id }}" @selected((string) $ownerId === (string) $owner->id)>{{ $owner->name }}</option>@endforeach
                         </select>
                     </label>
+                    @else
+                    <div class="text-xs font-semibold text-[var(--mw-muted)]">Pemilik<span class="mt-1.5 block py-2.5 text-sm text-[var(--mw-ink)]">Data saya</span></div>
+                    @endif
                     <label class="text-xs font-semibold text-[var(--mw-muted)]">Akun bank
                         <select name="account" class="mt-1.5 block w-full rounded-xl border-[var(--mw-line)] bg-[var(--mw-paper)] text-sm text-[var(--mw-ink)] focus:border-teal-500 focus:ring-teal-500">
                             <option value="">Semua akun</option>

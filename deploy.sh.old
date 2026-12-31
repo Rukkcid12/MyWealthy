@@ -5,7 +5,7 @@ umask 077
 # MyWealthy: deployment two-phase for cPanel without SSH.
 # prepare  = prepare vendor, deploy code, migrate, IAM, rollback-only dry-run
 # finalize = approved recalculation, consistency checks, reopen application
-# Neither phase creates or restores a database backup. Export it separately.
+# Neither phase creates or restores a database backup.oke Export it separately.
 
 BASE="/home/mywealth1"
 SRC="$BASE/repositories/MyWealthy"

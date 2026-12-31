@@ -52,7 +52,7 @@
             <a id="profile-tab-security" href="#panel-security" data-tab="security" role="tab" aria-controls="panel-security"
                 aria-selected="false"><i class="mw-icon icon-shield-lock"></i> Keamanan</a>
             <a id="profile-tab-danger" href="#panel-danger" data-tab="danger" role="tab" aria-controls="panel-danger"
-                aria-selected="false"><i class="mw-icon icon-person-x"></i> Hapus akun</a>
+                aria-selected="false"><i class="mw-icon icon-person-x"></i> Nonaktifkan akun</a>
         </nav>
 
         @if (session('status') === 'profile-updated')
@@ -77,10 +77,10 @@
 
             <div id="panel-danger" role="tabpanel" aria-labelledby="profile-tab-danger" hidden>
                 @unless (request()->attributes->get('menuAccess')->admin)
-                    @include('profile.partials.delete-user-form')
+                    @include('profile.partials.deactivate-user-form')
                 @else
                     <section class="iam-card">
-                        <div class="iam-card-body">Akun administrator tidak dapat dihapus dari profil.</div>
+                        <div class="iam-card-body">Akun administrator tidak dapat dinonaktifkan dari profil.</div>
                     </section>
                 @endunless
             </div>

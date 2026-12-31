@@ -48,6 +48,7 @@
                         <option value="year" {{ $mode === 'year' ? 'selected' : '' }}>Tahunan</option>
                         <option value="custom" {{ $mode === 'custom' ? 'selected' : '' }}>Rentang tanggal</option>
                     </select></div>
+                @if ($canViewAll)
                 <div><label for="uid" class="{{ $labelStyle }}">Anggota</label><select name="uid" id="uid"
                         class="{{ $inputStyle }}">
                         <option value="all" {{ $uid === 'all' ? 'selected' : '' }}>Semua anggota</option>
@@ -57,6 +58,9 @@
                         @endforeach
                     </select>
                 </div>
+                @else
+                <div><span class="{{ $labelStyle }}">Anggota</span><span class="block py-2 text-sm font-semibold text-[var(--mw-ink)]">Data saya</span></div>
+                @endif
                 <div data-period-year><label for="y" class="{{ $labelStyle }}">Tahun</label><input name="y" id="y" type="number" min="2000" max="2100" value="{{ $ySel }}" class="{{ $inputStyle }}">
                 </div>
                     <div data-period-month><label for="m" class="{{ $labelStyle }}">Bulan</label><select name="m"

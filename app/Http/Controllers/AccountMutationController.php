@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\BankLedger;
+use App\Support\FinancialVisibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,20 +33,20 @@ class AccountMutationController extends Controller
 
         return response()->stream(function () use ($data) {
             $output = fopen('php://output', 'w');
-            fputcsv($output, ['Tanggal', 'Tanggal entry', 'Jenis', 'Referensi', 'Keterangan', 'Masuk', 'Keluar', 'Saldo']);
-            fputcsv($output, [$data['startDate'], '', 'Saldo awal periode', '', '', '', '', $this->csvAmount($data['summary']['opening'])]);
+            fputcsv($output, ['Tanggal', 'Tanggal entry', 'Akun', 'Jenis', 'Referensi', 'Keterangan', 'Masuk', 'Keluar', 'Saldo']);
+            fputcsv($output, [$data['startDate'], '', '', 'Saldo awal periode', '', '', '', '', $this->csvAmount($data['summary']['opening'])]);
 
             foreach ($data['rows'] as $row) {
                 fputcsv($output, [
-                    $row['date'], $row['entry_at'], $row['type'], $row['ref'], $row['desc'],
+                    $row['date'], $row['entry_at'], $row['account'], $row['type'], $row['ref'], $row['desc'],
                     $this->csvAmount($row['debit']), $this->csvAmount($row['credit']), $this->csvAmount($row['running']),
                 ]);
             }
 
             fputcsv($output, []);
-            fputcsv($output, ['', '', '', '', 'Total masuk', $this->csvAmount($data['summary']['debit']), '', '']);
-            fputcsv($output, ['', '', '', '', 'Total keluar', '', $this->csvAmount($data['summary']['credit']), '']);
-            fputcsv($output, ['', '', '', '', 'Saldo akhir', '', '', $this->csvAmount($data['summary']['closing'])]);
+            fputcsv($output, ['', '', '', '', '', 'Total masuk', $this->csvAmount($data['summary']['debit']), '', '']);
+            fputcsv($output, ['', '', '', '', '', 'Total keluar', '', $this->csvAmount($data['summary']['credit']), '']);
+            fputcsv($output, ['', '', '', '', '', 'Saldo akhir', '', '', $this->csvAmount($data['summary']['closing'])]);
             fclose($output);
         }, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -64,7 +64,6 @@ class AccountMutationController extends Controller
             'start_date' => ['nullable', 'date_format:Y-m-d'],
             'end_date' => ['nullable', 'date_format:Y-m-d'],
             'account_id' => ['nullable', 'integer'],
-            'owner' => ['nullable', 'integer'],
         ]);
 
         $today = CarbonImmutable::now('Asia/Jakarta');
@@ -74,7 +73,8 @@ class AccountMutationController extends Controller
             throw ValidationException::withMessages(['end_date' => 'Tanggal akhir harus sama atau setelah tanggal mulai.']);
         }
 
-        $ownerId = $request->query('owner') ? (int) $request->query('owner') : null;
+        $visibility = FinancialVisibility::fromRequest($request, 'reports.account-mutation', 'owner');
+        $ownerId = $visibility->ownerId;
         $accounts = DB::table('opening_balances as account')
             ->leftJoin('cashbank as bank', 'bank.id', '=', 'account.bank_id')
             ->leftJoin('users as owner', 'owner.id', '=', 'account.user_id')
@@ -83,42 +83,41 @@ class AccountMutationController extends Controller
             ->orderBy('owner.name')->orderBy('account.name')->get();
 
         $requestedAccount = $request->query('account_id');
-        $accountId = $requestedAccount ? (int) $requestedAccount : (int) ($accounts->first()->id ?? 0);
-        $account = $accounts->firstWhere('id', $accountId);
-        if ($requestedAccount && ! $account) abort(403);
+        $accountId = $requestedAccount ? (int) $requestedAccount : null;
+        $account = $accountId === null ? null : $accounts->firstWhere('id', $accountId);
+        if ($accountId !== null && ! $account) abort(403);
+        $accountIds = $accountId === null ? $accounts->pluck('id')->all() : [$accountId];
 
         $requestedSize = $request->query('per_page', $request->query('page_size', 50));
         $pageSize = is_scalar($requestedSize) && in_array((int) $requestedSize, [10, 25, 50], true)
             ? (int) $requestedSize : 50;
 
-        $opening = $accountId ? (float) DB::table('bank_tran')->where('opening_balance_id', $accountId)
-            ->where('transaction_date', '<', $startDate)->sum('nominal') : 0.0;
-        $period = $accountId ? DB::table('bank_tran')->where('opening_balance_id', $accountId)
-            ->whereBetween('transaction_date', [$startDate, $endDate]) : null;
-        $movement = $period ? (clone $period)->selectRaw(
+        $opening = (float) DB::table('bank_tran')->whereIn('opening_balance_id', $accountIds)
+            ->where('transaction_date', '<', $startDate)->sum('nominal');
+        $period = DB::table('bank_tran')->whereIn('opening_balance_id', $accountIds)
+            ->whereBetween('transaction_date', [$startDate, $endDate]);
+        $movement = (clone $period)->selectRaw(
             'COALESCE(SUM(CASE WHEN nominal > 0 THEN nominal ELSE 0 END), 0) AS incoming, '.
             'COALESCE(SUM(CASE WHEN nominal < 0 THEN -nominal ELSE 0 END), 0) AS outgoing'
-        )->first() : null;
+        )->first();
         $incoming = round((float) ($movement->incoming ?? 0), 2);
         $outgoing = round((float) ($movement->outgoing ?? 0), 2);
 
-        if ($period) {
-            $query = (clone $period)->select([
-                'id', 'transaction_date', 'entry_at', 'transaction_type', 'source_table',
-                'source_id', 'leg', 'description', 'nominal',
-            ])->selectRaw('SUM(nominal) OVER (ORDER BY transaction_date, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS period_running')
-                ->orderBy('transaction_date')->orderBy('id');
-            $result = $paginate ? $query->paginate($pageSize)->withQueryString() : $query->get();
-            $rows = $result->map(fn (object $row) => $this->formatRow($row, $opening));
-            if ($paginate) $result->setCollection($rows);
-        } else {
-            $rows = collect();
-            $result = $paginate ? new LengthAwarePaginator([], 0, $pageSize, 1, ['path' => $request->url()]) : $rows;
-        }
+        $query = (clone $period)->leftJoin('opening_balances as account', 'account.id', '=', 'bank_tran.opening_balance_id')
+            ->select([
+                'bank_tran.id', 'bank_tran.transaction_date', 'bank_tran.entry_at', 'bank_tran.transaction_type', 'bank_tran.source_table',
+                'bank_tran.source_id', 'bank_tran.leg', 'bank_tran.description', 'bank_tran.nominal',
+                'account.name as account_name', 'bank_tran.bank_name', 'bank_tran.account_number', 'bank_tran.owner_name',
+            ])->selectRaw('SUM(bank_tran.nominal) OVER (ORDER BY bank_tran.transaction_date, bank_tran.id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS period_running')
+                ->orderBy('bank_tran.transaction_date')->orderBy('bank_tran.id');
+        $result = $paginate ? $query->paginate($pageSize)->withQueryString() : $query->get();
+        $rows = $result->map(fn (object $row) => $this->formatRow($row, $opening));
+        if ($paginate) $result->setCollection($rows);
 
         return [
             'accounts' => $accounts,
-            'owners' => User::orderBy('name')->get(['id', 'name']),
+            'owners' => $visibility->canViewAll ? User::orderBy('name')->get(['id', 'name']) : collect(),
+            'canViewAll' => $visibility->canViewAll,
             'ownerId' => $ownerId,
             'accountId' => $accountId ?: null,
             'account' => $account,
@@ -131,7 +130,7 @@ class AccountMutationController extends Controller
                 'debit' => $incoming,
                 'credit' => $outgoing,
                 'closing' => round($opening + $incoming - $outgoing, 2),
-                'account' => $account?->name ?? 'Belum ada akun',
+                'account' => $account?->name ?? ($accounts->isEmpty() ? 'Belum ada akun' : 'Semua akun'),
             ],
         ];
     }
@@ -143,6 +142,7 @@ class AccountMutationController extends Controller
         return [
             'date' => $row->transaction_date,
             'entry_at' => $row->entry_at,
+            'account' => ($row->account_name ?: 'Akun tidak tersedia').' · '.($row->bank_name ?: 'Bank tidak tersedia').($row->account_number ? ' · '.$row->account_number : '').($row->owner_name ? ' · '.$row->owner_name : ''),
             'code' => $row->transaction_type,
             'type' => self::TYPE_LABELS[$row->transaction_type] ?? $row->transaction_type,
             'ref' => strtoupper($row->source_table).' #'.$row->source_id.($row->leg === 'main' ? '' : ' · '.$row->leg),

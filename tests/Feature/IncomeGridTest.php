@@ -119,6 +119,34 @@ class IncomeGridTest extends TestCase
         ]);
     }
 
+    public function test_invalid_income_amount_is_rejected_without_changing_transaction_or_journal(): void
+    {
+        $fields = [
+            'opening_balance_id' => $this->accountId,
+            'income_type_id' => $this->typeId,
+            'transaction_date' => '2026-12-21',
+            'description' => 'Bonus',
+        ];
+        $this->post('/pemasukan/transaksi', $fields + ['formatted_amount' => '1.250,50'])
+            ->assertRedirect();
+        $incomeId = DB::table('incomes')->value('id');
+
+        foreach (['1abc', '1,2,3', '1.000,123', '0', '99999999999999'] as $invalid) {
+            $this->post('/pemasukan/transaksi', $fields + ['formatted_amount' => $invalid])
+                ->assertSessionHasErrors('formatted_amount');
+            $this->put('/pemasukan/transaksi/'.$incomeId, $fields + ['formatted_amount' => $invalid])
+                ->assertSessionHasErrors('formatted_amount');
+        }
+
+        $this->assertDatabaseCount('incomes', 1);
+        $this->assertDatabaseHas('incomes', ['id' => $incomeId, 'amount' => 1250.50]);
+        $this->assertDatabaseHas('bank_tran', [
+            'source_table' => 'incomes', 'source_id' => $incomeId,
+            'transaction_type' => 'TM', 'nominal' => 1250.50,
+        ]);
+        $this->assertEqualsWithDelta(1250.50, (float) DB::table('opening_balances')->where('id', $this->accountId)->value('current_amount'), 0.01);
+    }
+
     public function test_default_pagination_shows_fifty_incomes(): void
     {
         for ($index = 1; $index <= 51; $index++) $this->addIncome("Pemasukan {$index}", $index * 100);

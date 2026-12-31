@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ExpenseType;
 use App\Models\IncomeType;
 use App\Models\User;
+use App\Support\FinancialVisibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -43,8 +44,18 @@ class ReportController extends Controller
         $typeColumn = $expense ? 'expense_type_id' : 'income_type_id';
         $typeParameter = $expense ? 'expense_type' : 'income_type';
         $typeId = $this->numericFilter($request->query($typeParameter));
-        $ownerId = $this->numericFilter($request->query('owner'));
+        $visibility = FinancialVisibility::fromRequest($request, $expense ? 'reports.expenses' : 'reports.incomes', 'owner');
+        $ownerId = $visibility->ownerId;
         $accountId = $this->numericFilter($request->query('account'));
+        $accounts = DB::table('opening_balances as account')
+            ->leftJoin('cashbank as bank', 'bank.id', '=', 'account.bank_id')
+            ->leftJoin('users as owner', 'owner.id', '=', 'account.user_id')
+            ->when($ownerId !== null, fn (Builder $query) => $query->where('account.user_id', $ownerId))
+            ->select('account.id', 'account.name', 'bank.bank_name', 'owner.name as owner_name')
+            ->orderBy('owner.name')->orderBy('account.name')->get();
+        if ($accountId !== null && ! $accounts->contains('id', (int) $accountId)) {
+            abort(403);
+        }
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
         $requestedSize = $request->query('per_page', $request->query('page_size', 50));
@@ -92,14 +103,11 @@ class ReportController extends Controller
             'typeParameter' => $typeParameter,
             'typeId' => $typeId,
             'ownerId' => $ownerId,
+            'canViewAll' => $visibility->canViewAll,
             'accountId' => $accountId,
             'types' => $expense ? ExpenseType::orderBy('name')->get(['id', 'name']) : IncomeType::orderBy('name')->get(['id', 'name']),
-            'owners' => User::orderBy('name')->get(['id', 'name']),
-            'accounts' => DB::table('opening_balances as account')
-                ->leftJoin('cashbank as bank', 'bank.id', '=', 'account.bank_id')
-                ->leftJoin('users as owner', 'owner.id', '=', 'account.user_id')
-                ->select('account.id', 'account.name', 'bank.bank_name', 'owner.name as owner_name')
-                ->orderBy('owner.name')->orderBy('account.name')->get(),
+            'owners' => $visibility->canViewAll ? User::orderBy('name')->get(['id', 'name']) : collect(),
+            'accounts' => $accounts,
             'summary' => $summary,
             'top10' => $top10,
             'history' => $history,

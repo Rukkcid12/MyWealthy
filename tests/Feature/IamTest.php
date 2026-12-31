@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\CashBank;
+use App\Models\Expense;
+use App\Models\ExpenseType;
+use App\Models\OpeningBalance;
 use App\Services\MenuAccess;
 use Database\Seeders\IamSeeder;
 use Illuminate\Foundation\Testing\TestCase;
@@ -66,7 +70,7 @@ class IamTest extends TestCase
     {
         $this->actingAs($this->admin);
         $this->put('/users/'.$this->admin->id.'/access')->assertSessionHasErrors();
-        $this->delete('/profile')->assertForbidden();
+        $this->patch('/profile/deactivate', ['password' => 'iam-test-123'])->assertForbidden();
         $this->post('/iam/groups/1', ['name' => 'Other'])->assertForbidden();
         $this->put('/iam/access/1', ['matrix' => 1])->assertForbidden();
         $this->put('/users/'.$this->member->id.'/access')->assertRedirect();
@@ -89,6 +93,44 @@ class IamTest extends TestCase
         }
         $this->actingAs($this->member)->get('/dashboard')->assertOk()->assertSee('Belum ada akses menu')->assertDontSee('Hak Akses');
         $this->get('/dashboard/recent-transactions')->assertForbidden();
+    }
+
+    public function test_deactivating_profile_preserves_financial_data_and_blocks_login(): void
+    {
+        $this->actingAs($this->member);
+        $bank = CashBank::create([
+            'bank_name' => 'Bank anggota', 'bank_id' => '12345',
+            'user_id' => (string) $this->member->id, 'category' => 'Bank',
+        ]);
+        $account = OpeningBalance::create([
+            'name' => 'Akun anggota', 'category' => 'Bank', 'bank_id' => $bank->id,
+            'user_id' => (string) $this->member->id, 'opening_amount' => 100000,
+            'current_amount' => 100000, 'effective_date' => '2026-01-01', 'notes' => '',
+        ]);
+        $type = ExpenseType::create(['name' => 'Kebutuhan', 'description' => 'Pengujian']);
+        $expense = Expense::create([
+            'user_id' => $this->member->id, 'opening_balance_id' => $account->id,
+            'bank_id' => $bank->id, 'expense_type_id' => $type->id,
+            'transaction_date' => '2026-01-02', 'amount' => 10000, 'description' => 'Belanja',
+        ]);
+
+        $this->assertDatabaseHas('bank_tran', ['source_table' => 'expenses', 'source_id' => $expense->id]);
+        $this->get('/profile')->assertOk()->assertSee('Nonaktifkan akun')->assertDontSee('Hapus akun');
+        $this->patch('/profile/deactivate', ['password' => 'salah'])
+            ->assertSessionHasErrors(['password'], null, 'userDeactivation');
+        $this->assertTrue((bool) $this->member->fresh()->is_active);
+
+        $this->patch('/profile/deactivate', ['password' => 'iam-test-123'])
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertFalse((bool) $this->member->fresh()->is_active);
+        $this->assertDatabaseHas('cashbank', ['id' => $bank->id, 'user_id' => (string) $this->member->id]);
+        $this->assertDatabaseHas('expenses', ['id' => $expense->id, 'user_id' => (string) $this->member->id]);
+        $this->assertDatabaseHas('bank_tran', ['source_table' => 'expenses', 'source_id' => $expense->id]);
+        $this->post('/login', ['email' => $this->member->email, 'password' => 'iam-test-123'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->assertFalse(Route::has('profile.destroy'));
     }
 
     public function test_menu_switch_and_profile_protection(): void

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ExpenseType;
+use App\Models\Expense;
 use App\Models\User;
 use App\Services\BudgetAutoGenerator;
 use Carbon\Carbon;
@@ -51,6 +52,27 @@ class BudgetFlowTest extends TestCase
             'transaction_date' => $date, 'amount' => $amount,
             'description' => 'Pengeluaran uji', 'deleted_at' => $deleted ? now() : null,
             'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function trackedExpense(int $typeId, string $date, int $amount): Expense
+    {
+        $accountId = DB::table('opening_balances')->value('id')
+            ?? DB::table('opening_balances')->insertGetId([
+                'name' => 'Kas uji', 'category' => 'Kas', 'bank_id' => '1',
+                'user_id' => (string) $this->admin->id, 'opening_amount' => 100000,
+                'current_amount' => 100000, 'effective_date' => '2026-01-01',
+                'notes' => '', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+        return Expense::create([
+            'user_id' => $this->admin->id,
+            'opening_balance_id' => $accountId,
+            'bank_id' => '1',
+            'expense_type_id' => $typeId,
+            'transaction_date' => $date,
+            'amount' => $amount,
+            'description' => 'Pengeluaran terpantau',
         ]);
     }
 
@@ -213,5 +235,83 @@ class BudgetFlowTest extends TestCase
             'expense_type_id' => (string) $type->id, 'amount' => 100, 'source' => 'auto',
         ]);
         $this->assertDatabaseHas('budget_generation_runs', ['year' => 2027, 'month' => 1]);
+    }
+
+    public function test_expense_changes_refresh_auto_budget_but_never_overwrite_manual_budget(): void
+    {
+        Carbon::setTestNow(CarbonImmutable::parse('2027-01-02 10:00:00', 'Asia/Jakarta'));
+        $type = ExpenseType::create(['name' => 'Makanan', 'description' => '-']);
+        $expense = $this->trackedExpense($type->id, '2026-06-10', 1200);
+        $target = CarbonImmutable::parse('2027-01-01', 'Asia/Jakarta');
+        app(BudgetAutoGenerator::class)->generate($target);
+        $this->assertDatabaseHas('budgets', [
+            'year' => 2027, 'month' => 1, 'expense_type_id' => $type->id,
+            'amount' => 100, 'source' => 'auto',
+        ]);
+
+        $expense->update(['amount' => 2400]);
+        $this->assertDatabaseHas('budgets', [
+            'year' => 2027, 'month' => 1, 'expense_type_id' => $type->id,
+            'amount' => 200, 'source' => 'auto',
+        ]);
+        $this->assertSame(1, DB::table('budgets')->count());
+
+        $expense->delete();
+        $this->assertDatabaseMissing('budgets', [
+            'year' => 2027, 'month' => 1, 'expense_type_id' => $type->id,
+        ]);
+        $expense->restore();
+        $this->assertDatabaseHas('budgets', [
+            'year' => 2027, 'month' => 1, 'expense_type_id' => $type->id,
+            'amount' => 200, 'source' => 'auto',
+        ]);
+
+        $this->post(route('anggaran.store'), [
+            'year' => 2027, 'month' => 1,
+            'mode' => [$type->id => 'manual'], 'anggaran' => [$type->id => '500'],
+        ])->assertSessionHasNoErrors();
+        $expense->update(['amount' => 3600]);
+        $expense->delete();
+        $this->assertDatabaseHas('budgets', [
+            'year' => 2027, 'month' => 1, 'expense_type_id' => $type->id,
+            'amount' => 500, 'source' => 'manual',
+        ]);
+    }
+
+    public function test_backdated_expense_creates_missing_auto_budget_and_moves_between_periods_and_types(): void
+    {
+        Carbon::setTestNow(CarbonImmutable::parse('2027-01-02 10:00:00', 'Asia/Jakarta'));
+        $food = ExpenseType::create(['name' => 'Makanan', 'description' => '-']);
+        $travel = ExpenseType::create(['name' => 'Transportasi', 'description' => '-']);
+        $generator = app(BudgetAutoGenerator::class);
+        $generator->generate(CarbonImmutable::parse('2026-07-01', 'Asia/Jakarta'));
+        $generator->generate(CarbonImmutable::parse('2027-01-01', 'Asia/Jakarta'));
+
+        $expense = $this->trackedExpense($food->id, '2026-06-10', 1200);
+        foreach ([[2026, 7], [2027, 1]] as [$year, $month]) {
+            $this->assertDatabaseHas('budgets', [
+                'year' => $year, 'month' => $month, 'expense_type_id' => $food->id,
+                'amount' => 100, 'source' => 'auto',
+            ]);
+        }
+
+        $expense->update(['transaction_date' => '2026-12-10']);
+        $this->assertDatabaseMissing('budgets', [
+            'year' => 2026, 'month' => 7, 'expense_type_id' => $food->id,
+        ]);
+        $this->assertDatabaseHas('budgets', [
+            'year' => 2027, 'month' => 1, 'expense_type_id' => $food->id,
+            'amount' => 100, 'source' => 'auto',
+        ]);
+
+        $expense->update(['expense_type_id' => $travel->id]);
+        $this->assertDatabaseMissing('budgets', [
+            'year' => 2027, 'month' => 1, 'expense_type_id' => $food->id,
+        ]);
+        $this->assertDatabaseHas('budgets', [
+            'year' => 2027, 'month' => 1, 'expense_type_id' => $travel->id,
+            'amount' => 100, 'source' => 'auto',
+        ]);
+        $this->assertSame(1, DB::table('budgets')->count());
     }
 }

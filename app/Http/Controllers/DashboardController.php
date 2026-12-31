@@ -20,9 +20,34 @@ use App\Services\Dashboard\CategoryHistoryService;
 use App\Services\Dashboard\DashboardPeriod;
 use App\Services\Dashboard\DashboardSnapshot;
 use App\Services\BudgetAutoGenerator;
+use App\Support\FinancialVisibility;
 
 class DashboardController extends Controller
 {
+    public function recentTransactions(Request $request)
+    {
+        $visibility = FinancialVisibility::fromRequest($request, 'dashboard', 'uid');
+        $ownerId = $visibility->ownerId;
+        $incomes = Income::withoutGlobalScopes()->whereNull('deleted_at')
+            ->when($ownerId !== null, fn ($query) => $query->where('user_id', $ownerId))
+            ->latest('transaction_date')->limit(10)
+            ->get(['id', 'user_id', 'transaction_date', 'amount', 'description'])
+            ->map(fn ($row) => [
+                'id' => $row->id, 'user_id' => $row->user_id, 'date' => $row->transaction_date,
+                'amount' => (float) $row->amount, 'description' => $row->description, 'type' => 'income',
+            ]);
+        $expenses = Expense::withoutGlobalScopes()->whereNull('deleted_at')
+            ->when($ownerId !== null, fn ($query) => $query->where('user_id', $ownerId))
+            ->latest('transaction_date')->limit(10)
+            ->get(['id', 'user_id', 'transaction_date', 'amount', 'description'])
+            ->map(fn ($row) => [
+                'id' => $row->id, 'user_id' => $row->user_id, 'date' => $row->transaction_date,
+                'amount' => (float) $row->amount, 'description' => $row->description, 'type' => 'expense',
+            ]);
+
+        return response()->json($incomes->concat($expenses)->sortByDesc('date')->take(10)->values());
+    }
+
     public function index(Request $request, BudgetAutoGenerator $autoBudgets)
     {
         $autoBudgets->ensureCurrentMonth();
@@ -31,7 +56,9 @@ class DashboardController extends Controller
         // ==========================================================
         $period = DashboardPeriod::fromRequest($request);
         $mode = $period->mode;
-        $uid  = $request->input('uid', 'all');
+        $visibility = FinancialVisibility::fromRequest($request, 'dashboard', 'uid');
+        $canViewAll = $visibility->canViewAll;
+        $uid = $visibility->ownerId === null ? 'all' : (string) $visibility->ownerId;
         $ySel = $period->year;
         $mSel = $period->month;
 
@@ -235,7 +262,9 @@ class DashboardController extends Controller
         // ==========================================================
         // [14] DATA DROPDOWN USER
         // ==========================================================
-        $users = User::select('id', 'name')->orderBy('name')->get();
+        $users = User::select('id', 'name')
+            ->when(! $canViewAll, fn ($query) => $query->whereKey($request->user()->id))
+            ->orderBy('name')->get();
         $categoryHistory = CategoryHistoryService::build($request, clone $expQ, clone $incQ, $period);
 
         // ==========================================================
@@ -244,6 +273,7 @@ class DashboardController extends Controller
         return view('dashboard', array_merge(compact(
             'mode',
             'uid',
+            'canViewAll',
             'ySel',
             'mSel',
             'displayPeriod',

@@ -13,6 +13,8 @@ class MenuAccess
 
     private array $allowed = [];
 
+    private array $allowedActions = [];
+
     public function __construct(User $user)
     {
         if (! $user->is_active) {
@@ -42,6 +44,7 @@ class MenuAccess
             foreach ($definition['routes'] as $action => $routes) {
                 $rule = $menuActions->get($action);
                 if ($this->admin || ($rule && $this->permitted($rule, $groupRules, $userRules))) {
+                    $this->allowedActions[$menu->route][$action] = true;
                     foreach ($routes as $route) {
                         $this->allowed[$route] = true;
                     }
@@ -69,6 +72,11 @@ class MenuAccess
     public function allows(?string $route): bool
     {
         return $this->admin || isset($this->allowed[$route]);
+    }
+
+    public function allowsAction(string $menuRoute, string $action): bool
+    {
+        return $this->admin || isset($this->allowedActions[$menuRoute][$action]);
     }
 
     public function navigation(array $sections): array

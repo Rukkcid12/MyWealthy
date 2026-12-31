@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\FundTransfer;
 use App\Models\OpeningBalance;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use App\Support\DataGrid;
@@ -17,30 +16,33 @@ class FundTransferController extends Controller
      */
     public function create(Request $request)
     {
-        // TIDAK ADA FILTER OWNER: tampilkan SEMUA akun
-        $raw = OpeningBalance::query()
+        $accounts = OpeningBalance::query()
+            ->with(['user:id,name', 'bank:id,bank_id'])
             ->orderBy('user_id')
             ->orderBy('name')
             ->get(['id', 'bank_id', 'name', 'current_amount', 'user_id']);
 
-        $sourceAccounts = $raw->map(function ($a) {
-            $prefixLegal = $a->bank_id ? ($a->bank_id . ' – ') : '';
-            $ownerTag    = $a->user_id ? ('[' . $a->user_id . '] ') : '';
+        $destinationAccounts = $accounts->map(function ($a) {
+            $prefixLegal = $a->bank?->bank_id ? ($a->bank->bank_id . ' – ') : '';
+            $ownerTag    = $a->user?->name ? ('[' . $a->user->name . '] ') : '';
 
             return (object) [
                 'id' => $a->id,
                 'name' => $a->name,
+                'user_id' => $a->user_id,
                 'dropdown_label' => $ownerTag . $prefixLegal . $a->name .
                     ' (Saldo: ' . number_format((float) $a->current_amount, 2, ',', '.') . ')',
             ];
         });
-
-
-        // Tujuan pakai list yang sama
-        $destinationAccounts = $sourceAccounts;
+        $sourceAccounts = $destinationAccounts
+            ->filter(fn ($account) => (string) $account->user_id === (string) $request->user()->id)
+            ->values();
 
         $history = DataGrid::paginate(
-            FundTransfer::query()->with(['fromAccount:id,name', 'toAccount:id,name']),
+            FundTransfer::query()->with([
+                'fromAccount:id,name,user_id', 'fromAccount.user:id,name',
+                'toAccount:id,name,user_id', 'toAccount.user:id,name',
+            ]),
             $request,
             ['description', 'fromAccount.name', 'toAccount.name'],
             [
@@ -92,104 +94,68 @@ class FundTransferController extends Controller
      */
     public function store(Request $request)
     {
-        //  VALIDASI TANPA FILTER OWNER: cukup pastikan id akun ada
-        $validated = $request->validate([
-            'from_opening_balance_id' => ['required', Rule::exists('opening_balances', 'id')],
-            'to_opening_balance_id'   => ['required', 'different:from_opening_balance_id', Rule::exists('opening_balances', 'id')],
-            'amount_raw'              => ['required', 'numeric', 'min:0.01'],
-            'transaction_date'        => ['required', 'date'],
-            'description'             => ['nullable', 'string'],
-        ]);
+        $validated = $this->validatedTransfer($request);
         DB::transaction(fn () => FundTransfer::create([
-            'user_id'                 => Auth::id(),
+            'user_id'                 => $request->user()->id,
             'from_opening_balance_id' => $validated['from_opening_balance_id'],
             'to_opening_balance_id'   => $validated['to_opening_balance_id'],
             'transaction_date'        => $validated['transaction_date'],
             'amount'                  => $validated['amount_raw'],
-            'description'             => $validated['description'] ?? null,
+            'description'             => $validated['description'] ?? '',
         ]));
 
         return redirect()->route('pindah-dana.create', ['tab' => 'history'])
             ->with('status', 'Pindah dana berhasil dicatat.');
     }
 
-    public function edit($id)
-    {
-        // Ambil model (jika ingin batasi owner, tambahkan where('user_id', Auth::id()))
-        $fundTransfer = FundTransfer::with(['fromAccount:id,bank_id,name', 'toAccount:id,bank_id,name'])
-            ->findOrFail($id);
-
-        // Ambil daftar akun untuk dropdown (sama dengan create())
-        $raw = OpeningBalance::query()
-            ->orderBy('user_id')
-            ->orderBy('name')
-            ->get(['id', 'name', 'current_amount', 'bank_id', 'owner_name']);
-
-        $sourceAccounts  = $raw->map(function ($a) {
-            $prefixLegal = $a->bank_id ? ($a->bank_id . ' – ') : '';
-            $ownerTag    = $a->owner_name ? ('[' . $a->owner_name . '] ') : '';
-            return (object) [
-                'id'             => $a->id,
-                'dropdown_label' => $ownerTag . $prefixLegal . $a->name .
-                    ' (Saldo: ' . number_format((float) $a->current_amount, 2, ',', '.') . ')',
-            ];
-        });
-
-        $destinationAccounts = $sourceAccounts;
-
-        // Kirim ke view edit (gantikan nama view jika berbeda)
-        return view('pindah-dana.create', compact('fundTransfer', 'sourceAccounts', 'destinationAccounts'));
-    }
-
     public function update(Request $request, $id)
     {
-        $validated = $request->validate([
-            'from_opening_balance_id' => ['required', Rule::exists('opening_balances', 'id')],
-            'to_opening_balance_id'   => ['required', 'different:from_opening_balance_id', Rule::exists('opening_balances', 'id')],
-            'amount_raw'              => ['required', 'numeric', 'min:0.01'],
-            'transaction_date'        => ['required', 'date'],
-            'description'             => ['nullable', 'string'],
-        ]);
+        $validated = $this->validatedTransfer($request);
+        $userId = $request->user()->id;
 
-        $ft = FundTransfer::findOrFail($id);
-        DB::transaction(function () use ($ft, $validated) {
+        DB::transaction(function () use ($id, $validated, $userId) {
+            $ft = FundTransfer::where('user_id', $userId)->whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_unless(OpeningBalance::whereKey($ft->from_opening_balance_id)
+                ->where('user_id', $userId)->exists(), 403);
             $ft->update([
                 'from_opening_balance_id' => $validated['from_opening_balance_id'],
                 'to_opening_balance_id'   => $validated['to_opening_balance_id'],
-                'amount'                  => (float) $validated['amount_raw'],
+                'amount'                  => $validated['amount_raw'],
                 'transaction_date'        => $validated['transaction_date'],
-                'description'             => $validated['description'] ?? null,
+                'description'             => $validated['description'] ?? '',
             ]);
         });
 
         return redirect()->route('pindah-dana.create', ['tab' => 'history'])->with('status', 'Perubahan transfer tersimpan.');
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $userId = Auth::id();
-
-        // 1. Cari transaksi berdasarkan ID dan user_id
-        $fundTransfer = FundTransfer::where('user_id', $userId)->findOrFail($id);
-
-        DB::transaction(fn() => $fundTransfer->delete());
+        DB::transaction(function () use ($request, $id) {
+            $userId = $request->user()->id;
+            $fundTransfer = FundTransfer::where('user_id', $userId)->whereKey($id)
+                ->lockForUpdate()->firstOrFail();
+            abort_unless(OpeningBalance::whereKey($fundTransfer->from_opening_balance_id)
+                ->where('user_id', $userId)->exists(), 403);
+            $fundTransfer->delete();
+        });
 
         return back()->with('status', 'Transaksi pindah dana berhasil dihapus dan saldo akun telah dikoreksi.');
     }
 
 
-    /**
-     * (Opsional) API list JSON.
-     */
-    public function list(Request $request)
+    private function validatedTransfer(Request $request): array
     {
-        $perPage = $request->integer('per_page', 25);
-
-        $query = FundTransfer::query()
-            ->with(['fromBank:id,name', 'toBank:id,name'])
-            ->latest('transaction_date')
-            ->latest('id');
-
-        return response()->json($query->paginate($perPage));
+        return $request->validate([
+            'from_opening_balance_id' => [
+                'required', Rule::exists('opening_balances', 'id')->where('user_id', (string) $request->user()->id),
+            ],
+            'to_opening_balance_id' => [
+                'required', 'different:from_opening_balance_id', Rule::exists('opening_balances', 'id'),
+            ],
+            'amount_raw' => ['required', 'numeric', 'min:0.01', 'decimal:0,2', 'max:9999999999999.99'],
+            'transaction_date' => ['required', 'date_format:Y-m-d'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
     }
 }
